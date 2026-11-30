@@ -9,7 +9,7 @@ ROOT = Path(__file__).parents[1]
 def test_november_catalog_keeps_historical_prices_and_exact_date_gates():
     script = r"""
 const assert = require('node:assert/strict');
-const current = require('./web/data/pricing-catalog-v0.5.js');
+const current = require('./docs/pricing-snapshots/pricing-catalog-2026-11-15.js');
 const older = require('./docs/pricing-snapshots/pricing-catalog-2026-10-18.js');
 const pricing = require('./web/pricing-engine.js');
 pricing.validateCatalog(current); pricing.validateCatalog(older);
@@ -44,7 +44,7 @@ assert.throws(() => pricing.priceModel(current.models.find(m => m.id === 'openai
 def test_terra_rates_modes_context_and_historical_coverage():
     script = r"""
 const assert = require('node:assert/strict');
-const c = require('./web/data/pricing-catalog-v0.5.js');
+const c = require('./docs/pricing-snapshots/pricing-catalog-2026-11-15.js');
 const p = require('./web/pricing-engine.js');
 const u = require('./web/usage-event-engine.js');
 const terra = c.models.find(model => model.id === 'openai/gpt-6.1-terra');

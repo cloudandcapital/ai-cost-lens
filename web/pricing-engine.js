@@ -157,11 +157,28 @@
         const change = model.rate_change;
         isoDate(change.effective_at, `${model.id} rate-change date`);
         isoDate(change.prior_through, `${model.id} prior-rate end date`);
-        if (change.effective_at > catalog.catalog_version || change.prior_through < (model.effective_at || catalog.effective_at) ||
+        if (change.prior_through < (model.effective_at || catalog.effective_at) ||
           new Date(Date.parse(`${change.prior_through}T00:00:00Z`) + 86400000).toISOString().slice(0, 10) !== change.effective_at) {
           throw new Error(`${model.id} rate history must have consecutive dates within the catalog.`);
         }
         if (!/^https:\/\//.test(change.source_url || "")) throw new Error(`${model.id} rate change needs an HTTPS source.`);
+        if (change.effective_at > catalog.catalog_version) {
+          isoDate(change.verified_at, `${model.id} future-rate verification date`);
+          if (change.verified_at > model.verified_at || change.verified_at > matchingSource.checked_at ||
+            change.verified_at > catalog.catalog_version || change.effective_at > catalog.review_by ||
+            change.source_url !== model.source_url) {
+            throw new Error(`${model.id} future rates need a verified provider source within the catalog review window.`);
+          }
+          // A verified future profile must retain every current field for every mode.
+          // Partial prior profiles could apply a future charge to earlier usage.
+          for (const mode of availableProcessingModes(model)) {
+            for (const field of RATE_FIELDS.filter((field) => model[mode][field] !== undefined && model[mode][field] !== null)) {
+              if (change.prior_rates?.[mode]?.[field] === undefined || change.prior_rates[mode][field] === null) {
+                throw new Error(`${model.id} future rates need complete prior rates for ${mode}.`);
+              }
+            }
+          }
+        }
         if (!change.prior_rates || !Object.keys(change.prior_rates).length) throw new Error(`${model.id} rate change needs prior rates.`);
         for (const [mode, overrides] of Object.entries(change.prior_rates)) {
           if (!model[mode] || !overrides || !Object.keys(overrides).length) throw new Error(`${model.id} prior rates need a published mode.`);
@@ -359,6 +376,9 @@
 
   function priceModel(model, rawScenario, routeOptions = {}) {
     const scenario = normalizeScenario(rawScenario);
+    if (model.rate_change?.verified_at && !scenario.pricing_date) {
+      throw new Error(`${model.label} needs a pricing date to select its verified rate history.`);
+    }
     if (model.routed_to_model_id && (!scenario.pricing_date || scenario.pricing_date > model.last_verified_unrouted_at)) {
       throw new Error(`${model.label} is a historical route. Current requests use ${model.routed_to_model_id}; choose that model. Pricing during the unconfirmed transition cannot be inferred.`);
     }
@@ -472,7 +492,7 @@
       const estimate = tokenEstimates[id] || { tokens: scenario.input_tokens, method: "shared_scenario" };
       const inputTokens = number(estimate.tokens, `${model.label} input tokens`, { integer: true });
       return {
-        ...priceModel(model, { ...scenario, input_tokens: inputTokens }, route),
+        ...priceModel(model, { ...scenario, pricing_date: scenario.pricing_date || catalog.catalog_version, input_tokens: inputTokens }, route),
         input_tokens: inputTokens,
         input_token_method: estimate.method || "shared_scenario",
       };
