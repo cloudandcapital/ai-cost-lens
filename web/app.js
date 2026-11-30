@@ -6380,6 +6380,7 @@
     const query = document.getElementById("model-catalog-search").value.trim().toLowerCase();
     const provider = document.getElementById("model-catalog-provider").value;
     const task = document.getElementById("model-catalog-task").value;
+    const pricingDate = document.getElementById("prompt-pricing-date").value || pricingCatalog.catalog_version;
     const tagLabels = { general: "General", reasoning: "Reasoning", coding: "Coding", high_volume: "High-volume", long_context: "Long context", multimodal: "Multimodal" };
     const currentModels = pricingCatalog.models.filter((model) => !model.routed_to_model_id);
     const models = currentModels.filter((model) => {
@@ -6388,7 +6389,17 @@
       const haystack = `${model.label} ${model.model} ${model.provider} ${model.workload_tags.map((tag) => tagLabels[tag]).join(" ")}`.toLowerCase();
       return matchesProvider && matchesTask && (!query || haystack.includes(query));
     });
-    document.getElementById("model-catalog-rows").innerHTML = models.map((model) => {
+    document.getElementById("model-catalog-rows").innerHTML = models.map((catalogModel) => {
+      let model;
+      try {
+        pricingEngine.requireCatalogDateCoverage(pricingCatalog, pricingDate);
+        const priced = pricingEngine.priceModel({ ...catalogModel, effective_at: catalogModel.effective_at || pricingCatalog.effective_at }, {
+          pricing_date: pricingDate, input_tokens: 0, output_tokens: 0, calls_per_month: 0,
+        });
+        model = { ...catalogModel, standard: priced.rates_per_1m_tokens };
+      } catch (error) {
+        return `<article class="model-catalog-card" role="listitem"><div class="model-catalog-card-head"><div><a href="${escapeHtml(catalogModel.source_url)}" target="_blank" rel="noreferrer">${escapeHtml(catalogModel.label)}</a><span>${escapeHtml(catalogModel.provider)} · checked ${escapeHtml(catalogModel.verified_at)}</span></div><button class="text-button" type="button" disabled>Add</button></div><p class="model-catalog-tier">${escapeHtml(error.message)}</p></article>`;
+      }
       const context = model.context_window_tokens || model.input_token_limit;
       const cacheSupplement = model.standard.cache_write !== undefined
         ? ["Cache write", model.standard.cache_write]
@@ -6407,7 +6418,7 @@
       const modes = pricingEngine.availableProcessingModes(model).map(modeLabel).join(" · ");
       return `<article class="model-catalog-card" role="listitem">
         <div class="model-catalog-card-head"><div><a href="${escapeHtml(model.source_url)}" target="_blank" rel="noreferrer">${escapeHtml(model.label)}</a><span>${escapeHtml(model.provider)} · checked ${escapeHtml(model.verified_at)}${model.effective_at ? ` · catalog use from ${escapeHtml(model.effective_at)}` : ""}</span></div><button class="text-button catalog-add-model" type="button" data-model-id="${escapeHtml(model.id)}">Add</button></div>
-        <p class="model-catalog-tier">Standard mode · ${longContextRates ? `up to ${wholeNumber(model.long_context.input_threshold_tokens)} input tokens per request, including cached tokens` : "published text rates"}</p>
+        <p class="model-catalog-tier">Standard mode · ${escapeHtml(pricingDate)} · ${longContextRates ? `up to ${wholeNumber(model.long_context.input_threshold_tokens)} input tokens per request, including cached tokens` : "published text rates"}</p>
         <div class="model-catalog-rates" role="group" aria-label="Standard USD rates. Token rates are per 1 million tokens; cache storage is per 1 million token-hours.">${rates.map(([label, value]) => `<div class="model-catalog-rate"><span>${escapeHtml(label)}</span><strong>${value === null ? "Not listed" : modelRate(value)}</strong></div>`).join("")}</div>
         ${longContextRates ? `<p class="model-catalog-tier">Standard mode · over ${wholeNumber(model.long_context.input_threshold_tokens)} input tokens per request; higher rates apply to the full request</p><div class="model-catalog-rates" role="group" aria-label="Standard long-context USD rates per 1 million tokens">${longContextRates.map(([label, value]) => `<div class="model-catalog-rate"><span>${escapeHtml(label)}</span><strong>${modelRate(value)}</strong></div>`).join("")}</div>` : ""}
         ${model.standard.cache_write_1h !== undefined ? `<p class="model-catalog-tier">1-hour cache write: ${modelRate(model.standard.cache_write_1h)} / 1M tokens</p>` : ""}
@@ -6468,6 +6479,15 @@
     document.getElementById("model-catalog-search").addEventListener("input", renderModelCatalog);
     document.getElementById("model-catalog-provider").addEventListener("change", renderModelCatalog);
     document.getElementById("model-catalog-task").addEventListener("change", renderModelCatalog);
+    const changePricingDate = () => {
+      pendingPriceRecord = null;
+      document.getElementById("price-results").hidden = true;
+      document.getElementById("download-price-estimate").disabled = true;
+      document.getElementById("send-price-to-review").disabled = true;
+      renderModelCatalog();
+    };
+    pricingDateInput.addEventListener("input", changePricingDate);
+    pricingDateInput.addEventListener("change", changePricingDate);
     document.getElementById("add-custom-prompt-rate").addEventListener("click", () => {
       const selects = promptRouteControls.slice(1).map((route) => document.getElementById(route.model));
       let target = selects.find((select) => select.value === customPromptRateId);
