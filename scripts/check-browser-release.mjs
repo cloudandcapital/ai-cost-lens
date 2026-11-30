@@ -705,6 +705,7 @@ async function priceAndUsageFlow(engineName, engine, origin) {
   await page.locator("#prompt-output-tokens").fill("500");
   await page.locator("#prompt-calls").fill("1000");
   await page.locator("#prompt-cache-share").fill("25");
+  await page.locator("#prompt-pricing-date").fill("2026-11-30");
   await page.locator("#calculate-prompt-price").click();
   await page.locator("#price-results").waitFor({ state: "visible" });
   assert(await page.locator("#price-result-rows tr").count() === 3, `${engineName}: pricing comparison did not render three routes.`);
@@ -717,6 +718,8 @@ async function priceAndUsageFlow(engineName, engine, origin) {
     assert(sonnetText.toUpperCase().includes(expected), `${engineName}: Claude Sonnet 5 card is missing ${expected.replace("\n", " ")}.`);
   }
   const currentRates = [
+    ["GPT-6.2 Astra", ["INPUT\n$8.00", "CACHED INPUT\n$0.40", "CACHE WRITE\n$10.00", "OUTPUT\n$40.00"]],
+    ["GPT-6.2 Sol", ["INPUT\n$2.00", "CACHED INPUT\n$0.10", "CACHE WRITE\n$2.50", "OUTPUT\n$10.00"]],
     ["GPT-6.1 Sol", ["INPUT\n$2.00", "CACHED INPUT\n$0.10", "CACHE WRITE\n$2.50", "OUTPUT\n$10.00"]],
     ["Claude Sonnet 5.5", ["INPUT\n$2.00", "CACHED INPUT\n$0.10", "CACHE WRITE · 5 MIN\n$2.50", "OUTPUT\n$10.00"]],
     ["Claude Haiku 5.5", ["INPUT\n$0.10", "CACHED INPUT\n$0.01", "CACHE WRITE · 5 MIN\n$0.125", "OUTPUT\n$0.50"]],
@@ -733,13 +736,27 @@ async function priceAndUsageFlow(engineName, engine, origin) {
       assert(row.toUpperCase().includes(expected), `${engineName}: ${name} missing ${expected.replace("\n", " ")}.`);
     }
     const provenance = await card.locator(".model-catalog-card-head span").textContent();
-    const expectedCheck = "2026-11-15";
+    const expectedCheck = "2026-11-29";
     assert(provenance.includes(`checked ${expectedCheck}`), `${engineName}: ${name} is missing its checked date: ${provenance}`);
   }
   for (const oldName of ["Gemini 3.5 Flash", "Gemini 3.7 Flash"]) {
     assert(await page.locator(".model-catalog-card").filter({ has: page.getByRole("link", { name: oldName, exact: true }) }).count() === 0,
       `${engineName}: deprecated ${oldName} is still a current catalog choice.`);
   }
+  const argonCard = page.locator(".model-catalog-card").filter({ has: page.getByRole("link", { name: "Gemini 4 Argon", exact: true }) });
+  await page.locator("#prompt-pricing-date").fill("2026-12-01");
+  assert(await page.locator("#price-results").isHidden(), `${engineName}: changing the date retained stale comparison results.`);
+  assert(!(await page.locator("#download-price-estimate").isEnabled()), `${engineName}: changing the date retained an exportable estimate.`);
+  const decemberRates = (await argonCard.innerText()).toUpperCase();
+  for (const expected of ["INPUT\n$4.00", "CACHED INPUT\n$0.20", "OUTPUT\n$20.00"]) {
+    assert(decemberRates.includes(expected), `${engineName}: December Argon card missing ${expected.replace("\n", " ")}.`);
+  }
+  const promoCard = page.locator(".model-catalog-card").filter({ has: page.getByRole("link", { name: "GPT-5.6 Sol", exact: true }) });
+  assert(!(await promoCard.getByRole("button", { name: "Add", exact: true }).isEnabled()), `${engineName}: expired promotional card is still addable.`);
+  await page.locator("#prompt-pricing-date").fill("2026-11-30");
+  assert((await argonCard.innerText()).toUpperCase().includes("INPUT\n$2.00"), `${engineName}: November Argon card did not restore its introductory rate.`);
+  await page.locator("#calculate-prompt-price").click();
+  await page.locator("#price-results").waitFor({ state: "visible" });
   const haikuCard = page.locator(".model-catalog-card").filter({ has: page.getByRole("link", { name: "Claude Haiku 5.5", exact: true }) });
   assert((await haikuCard.innerText()).includes("over 100,000 input tokens per request"), `${engineName}: Haiku threshold is missing.`);
   assert((await haikuCard.innerText()).includes("1-hour cache write $1.00"), `${engineName}: Haiku long-context 1-hour cache write is missing.`);
