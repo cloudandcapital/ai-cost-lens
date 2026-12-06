@@ -735,7 +735,7 @@ console.log(JSON.stringify({rate: build(rateRows), volume: build(volumeRows), mi
     assert rate["verified_official_rate_effect"] == -0.3
     assert rate["usage_and_mix_effect"] == 0
     assert rate["unsupported_or_unproven_residual"] == 0
-    assert rate["provenance"]["pricing_catalog_version"] == "2026-11-29"
+    assert rate["provenance"]["pricing_catalog_version"] == "2026-12-06"
     assert rate["provenance"]["reference_rate_date"] == "2026-10-05"
     assert rate["provenance"]["rate_changes"] == [
         {

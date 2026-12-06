@@ -71,6 +71,7 @@ const scenario = {
   input_tokens: 1000,
   output_tokens: 500,
   calls_per_month: 1000,
+  pricing_date: "2026-11-30",
   retry_rate: 0.10,
   cached_input_share: 0.25,
   usable_rate: 0.80,
@@ -106,7 +107,7 @@ console.log(JSON.stringify({catalog, comparison, record}));
     payload = json.loads(result.stdout)
     catalog = payload["catalog"]
     assert catalog["schema_version"] == "ai-cost-lens-pricing-catalog/0.5"
-    assert catalog["catalog_version"] == "2026-11-29"
+    assert catalog["catalog_version"] == "2026-12-06"
     assert {model["provider"] for model in catalog["models"]} == {
         "OpenAI",
         "Anthropic",
@@ -218,6 +219,8 @@ console.log(JSON.stringify(Object.fromEntries(catalog.models.map((model) => [mod
         "openai/gpt-5.6-sol": ((4, 0.4, 20), (2, 0.2, 10)),
         "openai/gpt-5.6-terra": ((2, 0.2, 12), (1, 0.1, 6)),
         "openai/gpt-5.6-luna": ((0.2, 0.02, 1.2), (0.1, 0.01, 0.6)),
+        "anthropic/claude-fable-5.2": ((8, 0.2, 40), (4, 0.1, 20)),
+        "anthropic/claude-mythos-5.2": ((8, 0.2, 40), (4, 0.1, 20)),
         "anthropic/claude-fable-5.1": ((10, 0.25, 50), (5, 0.125, 25)),
         "anthropic/claude-opus-5": ((5, 0.5, 25), (2.5, 0.25, 12.5)),
         "anthropic/claude-opus-5.5": ((4, 0.2, 20), (2, 0.1, 10)),
@@ -445,6 +448,7 @@ const custom = engine.normalizeCustomModel({
   max_output_tokens: 10000,
 });
 const scenario = {
+  pricing_date: "2026-11-30",
   input_tokens: 1000, output_tokens: 500, calls_per_month: 1000,
   retry_rate: 0, cached_input_share: .25, usable_rate: null, batch: false,
 };
@@ -530,6 +534,7 @@ def test_model_specific_token_counts_change_route_prices_without_storing_prompt(
 const catalog = require(process.argv[1]);
 const engine = require(process.argv[2]);
 const scenario = {
+  pricing_date: "2026-11-30",
   input_tokens: 1000, output_tokens: 500, calls_per_month: 1000,
   retry_rate: .1, cached_input_share: .25, usable_rate: .8, batch: false,
 };
@@ -624,7 +629,7 @@ const catalog = require(process.argv[1]);
 const engine = require(process.argv[2]);
 const older = require(process.argv[3]);
 const selected = engine.selectCatalog([catalog, older], "2026-09-22");
-const current = engine.selectCatalog([catalog, older], "2026-11-29");
+const current = engine.selectCatalog([catalog, older], "2026-12-06");
 const model = catalog.models.find((item) => item.id === "openai/gpt-5.6-sol");
 const longContext = engine.priceModel(model, {
   input_tokens: 300000, output_tokens: 10000, calls_per_month: 1,
@@ -654,7 +659,7 @@ try {
   });
 } catch (_error) { missingRejected = true; }
 try { engine.selectCatalog([catalog], "2026-02-31"); } catch (_error) { invalidDateRejected = true; }
-try { engine.requireCatalogDateCoverage(catalog, "2026-12-07"); } catch (_error) { expiredCatalogRejected = true; }
+try { engine.requireCatalogDateCoverage(catalog, "2026-12-14"); } catch (_error) { expiredCatalogRejected = true; }
 console.log(JSON.stringify({selected: selected.catalog_version, current: current.catalog_version, longContext, contextRejected, outputRejected, missingRejected, invalidDateRejected, expiredCatalogRejected}));
 """
     result = subprocess.run(
@@ -673,7 +678,7 @@ console.log(JSON.stringify({selected: selected.catalog_version, current: current
     assert result.returncode == 0, result.stderr
     payload = json.loads(result.stdout)
     assert payload["selected"] == "2026-09-22"
-    assert payload["current"] == "2026-11-29"
+    assert payload["current"] == "2026-12-06"
     assert payload["longContext"]["pricing_adjustment"] == "long_context"
     assert payload["longContext"]["rates_per_1m_tokens"] == {
         "input": 8,

@@ -48,7 +48,7 @@ const laterSonnet=card(render('2026-10-07'),'Claude Sonnet 5.5');
 rate(earlySonnet,'Cached input','0.20');rate(laterSonnet,'Cached input','0.10');
 for(const [date,label] of [
  ['2026-11-28','GPT-6.2 Astra'],['2026-11-28','Gemini 3.5 Flash-Lite'],
- ['2026-12-01','GPT-5.6 Sol'],['2026-12-07','Gemini 4 Argon']
+ ['2026-12-01','GPT-5.6 Sol'],['2026-12-14','Gemini 4 Argon']
 ]) {
  const html=card(render(date),label);
  assert(html.includes('disabled>Add</button>'),label+' date must not be addable');

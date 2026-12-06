@@ -4467,7 +4467,7 @@
       if (!providers.has(model.provider)) providers.set(model.provider, []);
       providers.get(model.provider).push(model);
     });
-    return [...providers.entries()].map(([provider, models]) => `<optgroup label="${escapeHtml(provider)}">${models.map((model) => `<option value="${escapeHtml(model.id)}">${escapeHtml(model.label)}</option>`).join("")}</optgroup>`).join("");
+    return [...providers.entries()].map(([provider, models]) => `<optgroup label="${escapeHtml(provider)}">${models.map((model) => `<option value="${escapeHtml(model.id)}">${escapeHtml(model.label)}${model.access_note ? ` (${escapeHtml(model.access_note)})` : ""}</option>`).join("")}</optgroup>`).join("");
   }
 
   function syncScenarioRoute() {
@@ -6252,7 +6252,7 @@
     });
     const blank = blankLabel ? `<option value="">${escapeHtml(blankLabel)}</option>` : "";
     return blank + [...groups.entries()].map(([provider, models]) =>
-      `<optgroup label="${escapeHtml(provider)}">${models.map((model) => `<option value="${escapeHtml(model.id)}">${escapeHtml(model.label)}</option>`).join("")}</optgroup>`,
+      `<optgroup label="${escapeHtml(provider)}">${models.map((model) => `<option value="${escapeHtml(model.id)}">${escapeHtml(model.label)}${model.access_note ? ` (${escapeHtml(model.access_note)})` : ""}</option>`).join("")}</optgroup>`,
     ).join("") + `<optgroup label="Your local rate"><option value="${customPromptRateId}">Custom or contract rate</option></optgroup>`;
   }
 
@@ -6398,7 +6398,7 @@
         });
         model = { ...catalogModel, standard: priced.rates_per_1m_tokens };
       } catch (error) {
-        return `<article class="model-catalog-card" role="listitem"><div class="model-catalog-card-head"><div><a href="${escapeHtml(catalogModel.source_url)}" target="_blank" rel="noreferrer">${escapeHtml(catalogModel.label)}</a><span>${escapeHtml(catalogModel.provider)} · checked ${escapeHtml(catalogModel.verified_at)}</span></div><button class="text-button" type="button" disabled>Add</button></div><p class="model-catalog-tier">${escapeHtml(error.message)}</p></article>`;
+        return `<article class="model-catalog-card" role="listitem"><div class="model-catalog-card-head"><div><a href="${escapeHtml(catalogModel.source_url)}" target="_blank" rel="noreferrer">${escapeHtml(catalogModel.label)}</a><span>${escapeHtml(catalogModel.provider)}${catalogModel.access_note ? ` · ${escapeHtml(catalogModel.access_note)}` : ""} · checked ${escapeHtml(catalogModel.verified_at)}</span></div><button class="text-button" type="button" disabled>Add</button></div><p class="model-catalog-tier">${escapeHtml(error.message)}</p></article>`;
       }
       const context = model.context_window_tokens || model.input_token_limit;
       const cacheSupplement = model.standard.cache_write !== undefined
@@ -6417,7 +6417,7 @@
       ];
       const modes = pricingEngine.availableProcessingModes(model).map(modeLabel).join(" · ");
       return `<article class="model-catalog-card" role="listitem">
-        <div class="model-catalog-card-head"><div><a href="${escapeHtml(model.source_url)}" target="_blank" rel="noreferrer">${escapeHtml(model.label)}</a><span>${escapeHtml(model.provider)} · checked ${escapeHtml(model.verified_at)}${model.effective_at ? ` · catalog use from ${escapeHtml(model.effective_at)}` : ""}</span></div><button class="text-button catalog-add-model" type="button" data-model-id="${escapeHtml(model.id)}">Add</button></div>
+        <div class="model-catalog-card-head"><div><a href="${escapeHtml(model.source_url)}" target="_blank" rel="noreferrer">${escapeHtml(model.label)}</a><span>${escapeHtml(model.provider)}${model.access_note ? ` · ${escapeHtml(model.access_note)}` : ""} · checked ${escapeHtml(model.verified_at)}${model.effective_at ? ` · catalog use from ${escapeHtml(model.effective_at)}` : ""}</span></div><button class="text-button catalog-add-model" type="button" data-model-id="${escapeHtml(model.id)}">Add</button></div>
         <p class="model-catalog-tier">Standard mode · ${escapeHtml(pricingDate)} · ${longContextRates ? `up to ${wholeNumber(model.long_context.input_threshold_tokens)} input tokens per request, including cached tokens` : "published text rates"}</p>
         <div class="model-catalog-rates" role="group" aria-label="Standard USD rates. Token rates are per 1 million tokens; cache storage is per 1 million token-hours.">${rates.map(([label, value]) => `<div class="model-catalog-rate"><span>${escapeHtml(label)}</span><strong>${value === null ? "Not listed" : modelRate(value)}</strong></div>`).join("")}</div>
         ${longContextRates ? `<p class="model-catalog-tier">Standard mode · over ${wholeNumber(model.long_context.input_threshold_tokens)} input tokens per request; higher rates apply to the full request</p><div class="model-catalog-rates" role="group" aria-label="Standard long-context USD rates per 1 million tokens">${longContextRates.map(([label, value]) => `<div class="model-catalog-rate"><span>${escapeHtml(label)}</span><strong>${modelRate(value)}</strong></div>`).join("")}</div>` : ""}
@@ -6454,7 +6454,7 @@
     for (const id of ["prompt-alt-1", "prompt-alt-2", "prompt-alt-3"]) {
       document.getElementById(id).innerHTML = promptModelOptions("No additional model");
     }
-    document.getElementById("prompt-current-model").value = "openai/gpt-5.6-sol";
+    document.getElementById("prompt-current-model").value = "openai/gpt-6.2-sol";
     document.getElementById("prompt-alt-1").value = "anthropic/claude-sonnet-5";
     document.getElementById("prompt-alt-2").value = "google/gemini-3.8-flash";
     document.getElementById("prompt-alt-3").value = "";
