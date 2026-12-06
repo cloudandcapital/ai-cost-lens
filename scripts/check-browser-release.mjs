@@ -721,6 +721,8 @@ async function priceAndUsageFlow(engineName, engine, origin) {
     ["GPT-6.2 Astra", ["INPUT\n$8.00", "CACHED INPUT\n$0.40", "CACHE WRITE\n$10.00", "OUTPUT\n$40.00"]],
     ["GPT-6.2 Sol", ["INPUT\n$2.00", "CACHED INPUT\n$0.10", "CACHE WRITE\n$2.50", "OUTPUT\n$10.00"]],
     ["GPT-6.1 Sol", ["INPUT\n$2.00", "CACHED INPUT\n$0.10", "CACHE WRITE\n$2.50", "OUTPUT\n$10.00"]],
+    ["Claude Fable 5.2", ["INPUT\n$8.00", "CACHED INPUT\n$0.20", "OUTPUT\n$40.00"]],
+    ["Claude Mythos 5.2", ["INPUT\n$8.00", "CACHED INPUT\n$0.20", "OUTPUT\n$40.00", "VERIFIED ORGANIZATIONS ONLY"]],
     ["Claude Sonnet 5.5", ["INPUT\n$2.00", "CACHED INPUT\n$0.10", "CACHE WRITE · 5 MIN\n$2.50", "OUTPUT\n$10.00"]],
     ["Claude Haiku 5.5", ["INPUT\n$0.10", "CACHED INPUT\n$0.01", "CACHE WRITE · 5 MIN\n$0.125", "OUTPUT\n$0.50"]],
     ["Gemini 3.6 Flash", ["INPUT\n$0.75", "CACHED INPUT\n$0.075", "OUTPUT\n$3.75"]],
@@ -736,7 +738,7 @@ async function priceAndUsageFlow(engineName, engine, origin) {
       assert(row.toUpperCase().includes(expected), `${engineName}: ${name} missing ${expected.replace("\n", " ")}.`);
     }
     const provenance = await card.locator(".model-catalog-card-head span").textContent();
-    const expectedCheck = "2026-11-29";
+    const expectedCheck = name.startsWith("Claude ") ? "2026-12-06" : "2026-11-29";
     assert(provenance.includes(`checked ${expectedCheck}`), `${engineName}: ${name} is missing its checked date: ${provenance}`);
   }
   for (const oldName of ["Gemini 3.5 Flash", "Gemini 3.7 Flash"]) {

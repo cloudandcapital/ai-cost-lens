@@ -47,6 +47,8 @@ try {
   await page.locator("#prompt-output-tokens").fill("500");
   await page.locator("#prompt-calls").fill("1000");
   await page.locator("#prompt-cache-share").fill("25");
+  // The $35.50 fixture uses Argon’s November introductory rate.
+  await page.locator("#prompt-pricing-date").fill("2026-11-30");
   await page.locator("#prompt-alt-1").selectOption("google/gemini-4-argon");
   await page.locator("#calculate-prompt-price").click();
   await page.locator("#price-results").waitFor({ state: "visible" });

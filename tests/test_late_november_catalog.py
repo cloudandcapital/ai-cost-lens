@@ -8,7 +8,7 @@ import pytest
 ROOT = Path(__file__).parents[1]
 COMMON = r"""
 const assert = require('node:assert/strict');
-const c = require('./web/data/pricing-catalog-v0.5.js');
+const c = require('./docs/pricing-snapshots/pricing-catalog-2026-11-29.js');
 const old = require('./docs/pricing-snapshots/pricing-catalog-2026-11-15.js');
 const p = require('./web/pricing-engine.js');
 const u = require('./web/usage-event-engine.js');

@@ -125,6 +125,9 @@ const spend = read('web/templates/ai-cost-lens-spend-template.csv');
 const work = read('web/templates/ai-cost-lens-work-log-template.csv');
 const onlyBaseline = text => text.trim().split('\n').filter((line,i) => !i || line.startsWith('baseline,')).join('\n');
 const invoice = spend.split('\n')[0] + '\nbaseline,2026-08-01,Unrelated subscription,,,,,,,,,20,provider_reported,USD\n';
+// This fixture checks the full inventory, including the November promotional rate.
+el('prompt-pricing-date').value = '2026-11-30';
+await el('prompt-pricing-date').emit('change');
 const catalogHtml = el('model-catalog-rows').innerHTML;
 const currentCatalogModels = pricingCatalog.models.filter(model => !model.routed_to_model_id);
 assert.equal((catalogHtml.match(/class="model-catalog-card"/g) || []).length, currentCatalogModels.length);
@@ -920,6 +923,29 @@ await el('price-prompt-form').emit('submit');
 assert.match(el('price-result-rows').innerHTML,/Private contract route/);
 assert.match(el('price-result-rows').innerHTML,/user-supplied/);
 assert.match(el('price-assumptions').innerHTML,/did not verify it/);
+
+// Exercise both new routes through the same form used by the prompt calculator.
+el('prompt-pricing-date').value = '2026-12-13';
+await el('prompt-pricing-date').emit('change');
+el('prompt-current-model').value = 'anthropic/claude-fable-5.2';
+el('prompt-alt-1').value = 'anthropic/claude-mythos-5.2';
+await el('prompt-current-model').emit('change');
+await el('prompt-alt-1').emit('change');
+el('prompt-current-mode').value = 'batch';
+el('prompt-alt-1-mode').value = 'fast';
+assert.match(el('prompt-alt-1').innerHTML, /Claude Mythos 5.2 \(Verified organizations only\)/);
+await el('price-prompt-form').emit('submit');
+assert.equal(el('price-results').hidden, false);
+assert.match(el('price-result-rows').innerHTML, /Claude Fable 5.2/);
+assert.match(el('price-result-rows').innerHTML, /Claude Mythos 5.2/);
+assert.equal(el('download-price-estimate').disabled, false);
+el('prompt-pricing-date').value = '2026-12-14';
+await el('prompt-pricing-date').emit('change');
+await el('price-prompt-form').emit('submit');
+assert.equal(el('price-results').hidden, true);
+assert.equal(el('download-price-estimate').disabled, true);
+assert.match(el('price-prompt-error').textContent, /review date/);
+
 await click('close-price-prompt');
 
 const verificationCsv = [
