@@ -705,6 +705,18 @@ async function priceAndUsageFlow(engineName, engine, origin) {
   await page.locator("#prompt-output-tokens").fill("500");
   await page.locator("#prompt-calls").fill("1000");
   await page.locator("#prompt-cache-share").fill("25");
+  const currentModel = page.locator("#prompt-current-model");
+  const initialModel = await currentModel.inputValue();
+  for (const id of ["prompt-current-model", "prompt-alt-1", "prompt-alt-2", "prompt-alt-3"]) {
+    const option = page.locator(`#${id} option[value="openai/gpt-6.3-astra"]`);
+    assert(await option.count() === 1 && await option.textContent() === "GPT-6.3 Astra", `${engineName}: missing Astra in ${id}.`);
+  }
+  await page.locator("#prompt-pricing-date").fill("2026-12-11");
+  await currentModel.selectOption("openai/gpt-6.3-astra");
+  await page.locator("#calculate-prompt-price").click();
+  await page.locator("#price-results").waitFor({ state: "visible" });
+  assert((await page.locator("#price-result-rows").innerText()).includes("GPT-6.3 Astra"), `${engineName}: Astra estimate missing.`);
+  await currentModel.selectOption(initialModel);
   await page.locator("#prompt-pricing-date").fill("2026-11-30");
   await page.locator("#calculate-prompt-price").click();
   await page.locator("#price-results").waitFor({ state: "visible" });

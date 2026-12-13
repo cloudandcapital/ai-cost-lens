@@ -107,7 +107,7 @@ console.log(JSON.stringify({catalog, comparison, record}));
     payload = json.loads(result.stdout)
     catalog = payload["catalog"]
     assert catalog["schema_version"] == "ai-cost-lens-pricing-catalog/0.5"
-    assert catalog["catalog_version"] == "2026-12-06"
+    assert catalog["catalog_version"] == "2026-12-13"
     assert {model["provider"] for model in catalog["models"]} == {
         "OpenAI",
         "Anthropic",
@@ -241,6 +241,7 @@ console.log(JSON.stringify(Object.fromEntries(catalog.models.map((model) => [mod
             "anthropic/claude-haiku-5.5": ((0.1, 0.01, 0.5), (0.05, 0.005, 0.25)),
             "google/gemini-3.6-flash": ((0.75, 0.075, 3.75), (0.375, 0.0375, 1.875)),
             "google/gemini-4-argon": ((4, 0.2, 20), (2, 0.1, 10)),
+            "openai/gpt-6.3-astra": ((8, 0.4, 40), (4, 0.2, 20)),
             "openai/gpt-6.2-astra": ((8, 0.4, 40), (4, 0.2, 20)),
             "openai/gpt-6.2-sol": ((2, 0.1, 10), (1, 0.05, 5)),
         }
@@ -629,7 +630,7 @@ const catalog = require(process.argv[1]);
 const engine = require(process.argv[2]);
 const older = require(process.argv[3]);
 const selected = engine.selectCatalog([catalog, older], "2026-09-22");
-const current = engine.selectCatalog([catalog, older], "2026-12-06");
+const current = engine.selectCatalog([catalog, older], "2026-12-13");
 const model = catalog.models.find((item) => item.id === "openai/gpt-5.6-sol");
 const longContext = engine.priceModel(model, {
   input_tokens: 300000, output_tokens: 10000, calls_per_month: 1,
@@ -659,7 +660,7 @@ try {
   });
 } catch (_error) { missingRejected = true; }
 try { engine.selectCatalog([catalog], "2026-02-31"); } catch (_error) { invalidDateRejected = true; }
-try { engine.requireCatalogDateCoverage(catalog, "2026-12-14"); } catch (_error) { expiredCatalogRejected = true; }
+try { engine.requireCatalogDateCoverage(catalog, "2026-12-21"); } catch (_error) { expiredCatalogRejected = true; }
 console.log(JSON.stringify({selected: selected.catalog_version, current: current.catalog_version, longContext, contextRejected, outputRejected, missingRejected, invalidDateRejected, expiredCatalogRejected}));
 """
     result = subprocess.run(
@@ -678,7 +679,7 @@ console.log(JSON.stringify({selected: selected.catalog_version, current: current
     assert result.returncode == 0, result.stderr
     payload = json.loads(result.stdout)
     assert payload["selected"] == "2026-09-22"
-    assert payload["current"] == "2026-12-06"
+    assert payload["current"] == "2026-12-13"
     assert payload["longContext"]["pricing_adjustment"] == "long_context"
     assert payload["longContext"]["rates_per_1m_tokens"] == {
         "input": 8,
