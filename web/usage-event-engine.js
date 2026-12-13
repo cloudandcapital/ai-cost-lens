@@ -243,6 +243,8 @@
     const rates = Object.fromEntries(Object.entries(base).map(([field, value]) => [field, value * multiplier(field)]));
     const cached = event.cached_input_tokens;
     const cacheWrite = event.cache_write_tokens || 0;
+    if (cacheWrite && model.cache_write_duration_seconds &&
+        event.cache_write_duration_seconds !== model.cache_write_duration_seconds) return null;
     let cacheWriteRate = rates.cache_write;
     if (cacheWrite && (cacheWriteRate === null || cacheWriteRate === undefined)) {
       if (event.cache_write_duration_seconds === null || event.cache_write_duration_seconds <= 0) return null;

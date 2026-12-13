@@ -124,7 +124,7 @@
       if (model.verified_at > matchingSource.checked_at || model.verified_at > catalog.catalog_version) {
         throw new Error(`${model.id} verification date is later than its provider source check or catalog version.`);
       }
-      for (const field of ["context_window_tokens", "input_token_limit", "max_output_tokens"]) {
+      for (const field of ["context_window_tokens", "input_token_limit", "max_output_tokens", "cache_write_duration_seconds"]) {
         if (model[field] !== null && model[field] !== undefined) {
           number(model[field], `${model.id} ${field}`, { integer: true });
           if (model[field] < 1) throw new Error(`${model.id} ${field} must be greater than zero.`);
@@ -409,6 +409,10 @@
     }
     const uncachedTokensPerCall = scenario.input_tokens - cachedTokensPerCall;
     const cacheReadCalls = billedCalls - scenario.cache_refreshes_per_month;
+    if (scenario.cache_refreshes_per_month && cachedTokensPerCall && model.cache_write_duration_seconds &&
+        scenario.cache_write_duration !== "provider_default") {
+      throw new Error(`${model.label} only covers provider-default cache writes (${model.cache_write_duration_seconds / 60} minutes).`);
+    }
     const writeRate = cacheWriteRate(rates, scenario.cache_write_duration);
     if (scenario.cache_refreshes_per_month && cachedTokensPerCall && writeRate.rate === null) {
       throw new Error(`${model.label} has no separately published cache-write token rate in this catalog. Set cache refreshes to zero or compare a route with a published write rate.`);
