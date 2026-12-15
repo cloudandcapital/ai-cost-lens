@@ -48,43 +48,34 @@
     return "neutral";
   }
 
-  function scoreBlocks(route) {
-    return Array.from(
-      { length: state.data.workload.case_count },
-      (_, index) => `<i class="${index < route.exact_responses ? "filled" : ""}" aria-hidden="true"></i>`,
-    ).join("");
-  }
-
   function routeRow(route, key, maxCost) {
+    const row = byId("route-template").content.firstElementChild.cloneNode(true);
+    const cases = state.data.workload.case_count;
     const costWidth = (route.provider_cost_usd / maxCost) * 100;
-    const qualityWidth = (route.exact_responses / state.data.workload.case_count) * 100;
-    return `
-      <article class="route-row ${key}">
-        <header>
-          <div>
-            <p class="kicker">${escapeHtml(route.role)}</p>
-            <h3>${escapeHtml(route.label)}</h3>
-            <small>${escapeHtml(route.model)}</small>
-          </div>
-          <span>${route.exact_responses}/${state.data.workload.case_count} exact</span>
-        </header>
-        <div class="route-measures">
-          <div class="measure cost-measure">
-            <div class="measure-label"><span>Provider cost</span><strong>${money(route.provider_cost_usd)}</strong></div>
-            <div class="measure-track" aria-hidden="true"><span style="width:${costWidth.toFixed(2)}%"></span></div>
-          </div>
-          <div class="measure quality-measure">
-            <div class="measure-label"><span>Locked-key exactness</span><strong>${qualityWidth.toFixed(0)}%</strong></div>
-            <div class="score-blocks" aria-label="${route.exact_responses} of ${state.data.workload.case_count} exact responses">${scoreBlocks(route)}</div>
-          </div>
-        </div>
-        <dl>
-          <div><dt>Cost per exact response</dt><dd>${money(route.cost_per_exact_response_usd)}</dd></div>
-          <div><dt>Rapid trust acceptance</dt><dd>${route.rapid_trust_acceptance}/10 <em>limited evidence</em></dd></div>
-          <div><dt>Accepted with material error</dt><dd>${route.accepted_with_material_error}</dd></div>
-          <div><dt>Input / output tokens</dt><dd>${compact(route.input_tokens)} / ${compact(route.output_tokens)}</dd></div>
-        </dl>
-      </article>`;
+    const qualityWidth = (route.exact_responses / cases) * 100;
+    row.classList.add(key);
+    row.querySelector(".kicker").textContent = route.role;
+    row.querySelector("h3").textContent = route.label;
+    row.querySelector("small").textContent = route.model;
+    row.querySelector("header > span").textContent = `${route.exact_responses}/${cases} exact`;
+    row.querySelector(".cost-measure strong").textContent = money(route.provider_cost_usd);
+    row.querySelector(".measure-track span").style.width = `${costWidth.toFixed(2)}%`;
+    row.querySelector(".quality-measure strong").textContent = `${qualityWidth.toFixed(0)}%`;
+
+    const blocks = row.querySelector(".score-blocks");
+    blocks.setAttribute("aria-label", `${route.exact_responses} of ${cases} exact responses`);
+    for (let index = 0; index < cases; index += 1) {
+      const block = document.createElement("i");
+      if (index < route.exact_responses) block.classList.add("filled");
+      block.setAttribute("aria-hidden", "true");
+      blocks.appendChild(block);
+    }
+
+    row.querySelector(".exact-cost").textContent = money(route.cost_per_exact_response_usd);
+    row.querySelector(".trust-count").textContent = `${route.rapid_trust_acceptance}/10`;
+    row.querySelector(".error-count").textContent = route.accepted_with_material_error;
+    row.querySelector(".token-count").textContent = `${compact(route.input_tokens)} / ${compact(route.output_tokens)}`;
+    return row;
   }
 
   function render() {
@@ -106,10 +97,10 @@
     byId("comparison-limit").textContent = comparison.limitation;
 
     const maxCost = Math.max(routes.baseline.provider_cost_usd, routes.proposed.provider_cost_usd);
-    byId("route-comparison").innerHTML = [
+    byId("route-comparison").replaceChildren(
       routeRow(routes.baseline, "baseline", maxCost),
       routeRow(routes.proposed, "proposed", maxCost),
-    ].join("");
+    );
 
     byId("risk-ledger").innerHTML = state.data.risk_cases
       .map(

@@ -55,6 +55,34 @@
             <article><span>OBJECTIVE CORRECTNESS</span><strong id="headline-quality"></strong><p>against the locked answer key</p></article>
           </div>
           <div class="route-comparison" id="route-comparison"></div>
+          <template id="route-template">
+            <article class="route-row">
+              <header>
+                <div>
+                  <p class="kicker"></p>
+                  <h3></h3>
+                  <small></small>
+                </div>
+                <span></span>
+              </header>
+              <div class="route-measures">
+                <div class="measure cost-measure">
+                  <div class="measure-label"><span>Provider cost</span><strong></strong></div>
+                  <div class="measure-track" aria-hidden="true"><span></span></div>
+                </div>
+                <div class="measure quality-measure">
+                  <div class="measure-label"><span>Locked-key exactness</span><strong></strong></div>
+                  <div class="score-blocks"></div>
+                </div>
+              </div>
+              <dl>
+                <div><dt>Cost per exact response</dt><dd class="exact-cost"></dd></div>
+                <div><dt>Rapid trust acceptance</dt><dd><span class="trust-count"></span> <em>limited evidence</em></dd></div>
+                <div><dt>Accepted with material error</dt><dd class="error-count"></dd></div>
+                <div><dt>Input / output tokens</dt><dd class="token-count"></dd></div>
+              </dl>
+            </article>
+          </template>
         </section>
 
         <section class="risk-section" id="risk" aria-labelledby="risk-title">

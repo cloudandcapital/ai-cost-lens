@@ -49,6 +49,11 @@
     return `<table class="usage-table"><thead><tr><th>Locked setting</th><th>${escape(record.plan.baseline.label)}</th><th>${escape(record.plan.candidate.label)}</th></tr></thead><tbody>${Object.entries(labels).map(([field, label]) => `<tr><th>${label}</th><td>${escape(record.plan.baseline[field] ?? "Not recorded")}</td><td>${escape(record.plan.candidate[field] ?? "Not recorded")}</td></tr>`).join("")}</tbody></table>`;
   }
 
+  function configSummary() {
+    const field = { prompt: "prompt_version", batch: "processing" }[record.plan.change_kind] || record.plan.change_kind;
+    return `${labels[field]}: ${record.plan.baseline[field]} → ${record.plan.candidate[field]}. Check pass minimum: ${percent(record.plan.thresholds.minimum_deterministic_pass_rate)}; ready-result minimum: ${percent(record.plan.thresholds.minimum_ready_rate)}; permitted regression: ${(record.plan.thresholds.maximum_ready_rate_regression * 100).toFixed(1)} points.`;
+  }
+
   function render() {
     $("experiment-plan").hidden = Boolean(record);
     $("experiment-locked").hidden = !record;
@@ -61,8 +66,7 @@
     }
     $("experiment-plan-summary").textContent = `${record.plan.workload} · ${record.plan.change_kind} only · ${record.plan.quality_rule}`;
     $("experiment-run-form").hidden = record.mode === "illustrative";
-    const field = { prompt: "prompt_version", batch: "processing" }[record.plan.change_kind] || record.plan.change_kind;
-    $("experiment-config-summary").textContent = `${labels[field]}: ${record.plan.baseline[field]} → ${record.plan.candidate[field]}. Check pass minimum: ${percent(record.plan.thresholds.minimum_deterministic_pass_rate)}; ready-result minimum: ${percent(record.plan.thresholds.minimum_ready_rate)}; permitted regression: ${(record.plan.thresholds.maximum_ready_rate_regression * 100).toFixed(1)} points.`;
+    $("experiment-config-summary").textContent = configSummary();
     $("experiment-config-details").innerHTML = settingsHtml();
     $("experiment-summary").innerHTML = summaryHtml();
     $("experiment-runs").innerHTML = record.runs.length ? tableHtml() : "<p>No runs recorded. Complete a paired output check below or open its saved record, then add the matching API cost for that execution.</p>";
@@ -199,7 +203,7 @@
     $("start-controlled-test").addEventListener("click", () => { context.setView("verify"); $("experiment-title").focus(); $("experiment-panel").scrollIntoView({ block: "start", behavior: "smooth" }); });
     $("experiment-print").addEventListener("click", () => {
       if (!record) return;
-      $("experiment-printout").innerHTML = `<img class="print-brand-wordmark" src="brand/cloud-and-capital-wordmark.png" alt="Cloud &amp; Capital" width="1551" height="174" /><p class="memo-brand">AI COST LENS</p><h1>One change test record</h1>${summaryHtml()}<h2>The locked change</h2><p>${escape(record.plan.quality_rule)}</p><p>${escape($("experiment-config-summary").textContent)}</p>${settingsHtml()}<h2>Results by run</h2>${tableHtml()}<h2>Cost evidence supplied</h2><ul>${record.runs.map((run) => `<li>${escape(run.id)}: ${escape(run.cost_source)}</li>`).join("")}</ul>`;
+      $("experiment-printout").innerHTML = `<img class="print-brand-wordmark" src="brand/cloud-and-capital-wordmark.png" alt="Cloud &amp; Capital" width="1551" height="174" /><p class="memo-brand">AI COST LENS</p><h1>One change test record</h1>${summaryHtml()}<h2>The locked change</h2><p>${escape(record.plan.quality_rule)}</p><p>${escape(configSummary())}</p>${settingsHtml()}<h2>Results by run</h2>${tableHtml()}<h2>Cost evidence supplied</h2><ul>${record.runs.map((run) => `<li>${escape(run.id)}: ${escape(run.cost_source)}</li>`).join("")}</ul>`;
       document.body.classList.add("printing-experiment");
       try { window.print(); } catch (_caught) { document.body.classList.remove("printing-experiment"); error("Printing could not start. Download the test record instead."); }
     });
@@ -226,6 +230,6 @@
     getRecord: () => record ? engine.exportExperiment(record) : null,
     getAttachment: () => ({ attached: Boolean(record && linkedReview === context.getReview()), relationship: "separate_controlled_api_test", note: "Packaging or attaching a test does not validate the review’s proposed route or establish production savings." }),
     refreshEvidenceNote,
-    memoHtml: () => record && linkedReview === context.getReview() ? `<h2>Separate controlled API test</h2><p><strong>This ${escape(record.plan.change_kind)} test compares ${escape(record.plan.baseline.label)} with ${escape(record.plan.candidate.label)}. It is not a validation of the review’s proposed route.</strong></p>${summaryHtml()}<p>${escape($("experiment-config-summary").textContent)}</p>${tableHtml()}` : "",
+    memoHtml: () => record && linkedReview === context.getReview() ? `<h2>Separate controlled API test</h2><p><strong>This ${escape(record.plan.change_kind)} test compares ${escape(record.plan.baseline.label)} with ${escape(record.plan.candidate.label)}. It is not a validation of the review’s proposed route.</strong></p>${summaryHtml()}<p>${escape(configSummary())}</p>${tableHtml()}` : "",
   });
 })(globalThis);
