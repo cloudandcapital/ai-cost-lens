@@ -3061,11 +3061,24 @@
       paybackCopy.textContent = "The proposed route costs more per ready result, so additional volume makes the shortfall larger instead of paying back the change.";
     }
     const horizonValue = payback.horizon_net_savings;
-    document.getElementById("payback-metrics").innerHTML = `
-      <div><dt>Expected ready results</dt><dd>${compact(payback.expected_ready_results_per_month)} / month</dd></div>
-      <div><dt>Monthly unit-cost gap at ${compact(payback.expected_ready_results_per_month)} ready results</dt><dd>${signedMoney(payback.monthly_operating_savings)}</dd></div>
-      <div><dt>One time change cost</dt><dd>${money(payback.one_time_change_cost)}</dd></div>
-      <div><dt>${payback.decision_horizon_months}-month net</dt><dd class="${horizonValue >= 0 ? "positive" : "negative"}">${signedMoney(horizonValue)}</dd></div>`;
+    const volume = compact(payback.expected_ready_results_per_month);
+    const metric = (label, value, tone) => {
+      const row = document.createElement("div");
+      const term = document.createElement("dt");
+      const amount = document.createElement("dd");
+      term.textContent = label;
+      amount.textContent = value;
+      if (tone) amount.classList.add(tone);
+      row.appendChild(term);
+      row.appendChild(amount);
+      return row;
+    };
+    document.getElementById("payback-metrics").replaceChildren(
+      metric("Expected ready results", `${volume} / month`),
+      metric(`Monthly unit-cost gap at ${volume} ready results`, signedMoney(payback.monthly_operating_savings)),
+      metric("One time change cost", money(payback.one_time_change_cost)),
+      metric(`${payback.decision_horizon_months}-month net`, signedMoney(horizonValue), horizonValue >= 0 ? "positive" : "negative"),
+    );
     document.getElementById("payback-basis-note").textContent = `This scenario holds output at ${compact(payback.expected_ready_results_per_month)} ready results per month on both routes. The recurring-total difference above compares each route at its own observed yield; the figures answer different questions.`;
   }
 

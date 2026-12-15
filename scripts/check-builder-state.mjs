@@ -58,7 +58,7 @@ class Element {
   close() { this.open = false; }
   focus() { document.activeElement = this; }
   scrollIntoView() {}
-  replaceChildren() { this.children = []; this.innerHTML = ''; }
+  replaceChildren(...children) { this.children = []; this.innerHTML = ''; for (const child of children) this.appendChild(child); }
   appendChild(child) { this.children.push(child); child.parentNode = this; return child; }
   remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(child => child !== this); }
 }
@@ -145,6 +145,12 @@ api.state.data = JSON.parse(read('web/data/illustrative-review-result.json'));
 api.state.demoData = api.state.data;
 api.renderAll();
 assert.match(el('memo-title').textContent,/ILLUSTRATIVE/,'The example PDF must declare its evidence status in the header.');
+const paybackRows = el('payback-metrics').children;
+assert.equal(paybackRows.length, 4);
+assert.equal(paybackRows[0].querySelector('dd').textContent, '940 / month');
+assert.equal(paybackRows[3].querySelector('dt').textContent, '12-month net');
+assert.equal(paybackRows[3].querySelector('dd').textContent, '−$77,232.00');
+assert.ok(paybackRows[3].querySelector('dd').classList.contains('negative'));
 await click('start-review'); await mode('single');
 await file('single-spend-file', onlyBaseline(spend)); await file('single-work-file', onlyBaseline(work));
 el('single-ready-rule').value = 'Customer accepted'; el('single-verifier').value = 'Reviewer';
@@ -1105,7 +1111,14 @@ assert.match(el('memo-experiment').innerHTML,/40 distinct validation cases/);
 assert.match(el('memo-experiment').innerHTML,/API cost per ready result/);
 await window.emit('afterprint');
 assert.equal(JSON.stringify(api.state.data.comparison),gatesBeforeExperiment,'Experiments must not approve savings or change finance gates.');
+// The printed settings come from the locked plan, even if the on-screen copy changes.
+const lockedSettings = el('experiment-config-summary').textContent;
+assert.match(lockedSettings, /Caching: Off → On/);
+el('experiment-config-summary').textContent = 'Unrelated screen text';
 await click('experiment-print');
+assert.ok(el('experiment-printout').innerHTML.includes(lockedSettings));
+assert.doesNotMatch(el('experiment-printout').innerHTML, /Unrelated screen text/);
+el('experiment-config-summary').textContent = lockedSettings;
 assert.equal(document.body.classList.contains('printing-experiment'),true);
 assert.match(el('experiment-printout').innerHTML,/Cost evidence supplied/);
 assert.match(el('experiment-printout').innerHTML,/Locked setting/);

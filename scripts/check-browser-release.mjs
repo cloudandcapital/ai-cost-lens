@@ -648,12 +648,31 @@ async function verifyControlledTest(page, engineName, { mobile = false } = {}) {
   assert(financeRecord.comparison.savings_claim_allowed === review.comparison.savings_claim_allowed, `${engineName}: testing changed the review's savings gate.`);
 }
 
+async function checkDecisionPreview(page, engineName) {
+  // This standalone preview is intentionally excluded from the public build.
+  await page.setContent(await readFile(join(root, "web", "model-route-decision-preview.html"), "utf8"));
+  const rows = page.locator("#route-comparison .route-row");
+  assert(await rows.count() === 2, `${engineName}: decision preview needs both routes.`);
+  const decision = await page.evaluate(() => window.AI_COST_LENS_MODEL_ROUTE_DECISION);
+  decision.routes.baseline.label = "R&D <trial> comparison";
+  await page.locator("#decision-file").setInputFiles({
+    name: "example.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(decision)),
+  });
+  await page.locator("#toast.active").waitFor({ state: "attached" });
+  const title = page.locator("#route-comparison .baseline h3");
+  assert(await title.textContent() === decision.routes.baseline.label, `${engineName}: route label was not displayed as text.`);
+  assert(await rows.count() === 2, `${engineName}: reopening a decision duplicated the routes.`);
+  assert(await page.locator(".proposed .score-blocks .filled").count() === decision.routes.proposed.exact_responses,
+    `${engineName}: proposed route score differs from the decision.`);
+}
+
 async function priceAndUsageFlow(engineName, engine, origin) {
   const browser = await engine.launch({ headless: true });
   const context = await browser.newContext({ acceptDownloads: true, viewport: { width: 1440, height: 1000 } });
   const page = await context.newPage();
   const replacementPrompts = watchReviewReplacements(page);
   const observed = watchPage(page, origin);
+  await checkDecisionPreview(page, engineName);
   await page.goto(origin, { waitUntil: "networkidle" });
   await page.locator("#welcome-title").waitFor({ state: "visible" });
   assert(!(await page.locator("#review-title").isVisible()), `${engineName}: the advanced example displaced the welcome screen.`);
@@ -727,7 +746,7 @@ async function priceAndUsageFlow(engineName, engine, origin) {
   const sonnet = page.locator(".model-catalog-card").filter({ has: page.getByRole("link", { name: "Claude Sonnet 5", exact: true }) });
   const sonnetText = await sonnet.innerText();
   for (const expected of ["INPUT\n$2.00", "CACHED INPUT\n$0.20", "CACHE WRITE · 5 MIN\n$2.50", "OUTPUT\n$10.00"]) {
-    assert(sonnetText.toUpperCase().includes(expected), `${engineName}: Claude Sonnet 5 card is missing ${expected.replace("\n", " ")}.`);
+    assert(sonnetText.toUpperCase().includes(expected), `${engineName}: Claude Sonnet 5 card is missing ${expected.replaceAll("\n", " ")}.`);
   }
   const currentRates = [
     ["GPT-6.2 Astra", ["INPUT\n$8.00", "CACHED INPUT\n$0.40", "CACHE WRITE\n$10.00", "OUTPUT\n$40.00"]],
@@ -747,7 +766,7 @@ async function priceAndUsageFlow(engineName, engine, origin) {
     const card = page.locator(".model-catalog-card").filter({ hasText: name });
     const row = await card.innerText();
     for (const expected of expectedRates) {
-      assert(row.toUpperCase().includes(expected), `${engineName}: ${name} missing ${expected.replace("\n", " ")}.`);
+      assert(row.toUpperCase().includes(expected), `${engineName}: ${name} missing ${expected.replaceAll("\n", " ")}.`);
     }
     const provenance = await card.locator(".model-catalog-card-head span").textContent();
     const expectedCheck = name.startsWith("Claude ") ? "2026-12-06" : "2026-11-29";
@@ -763,7 +782,7 @@ async function priceAndUsageFlow(engineName, engine, origin) {
   assert(!(await page.locator("#download-price-estimate").isEnabled()), `${engineName}: changing the date retained an exportable estimate.`);
   const decemberRates = (await argonCard.innerText()).toUpperCase();
   for (const expected of ["INPUT\n$4.00", "CACHED INPUT\n$0.20", "OUTPUT\n$20.00"]) {
-    assert(decemberRates.includes(expected), `${engineName}: December Argon card missing ${expected.replace("\n", " ")}.`);
+    assert(decemberRates.includes(expected), `${engineName}: December Argon card missing ${expected.replaceAll("\n", " ")}.`);
   }
   const promoCard = page.locator(".model-catalog-card").filter({ has: page.getByRole("link", { name: "GPT-5.6 Sol", exact: true }) });
   assert(!(await promoCard.getByRole("button", { name: "Add", exact: true }).isEnabled()), `${engineName}: expired promotional card is still addable.`);
@@ -782,7 +801,7 @@ async function priceAndUsageFlow(engineName, engine, origin) {
     const tier = card.locator('[aria-label="Standard long-context USD rates per 1 million tokens"]');
     assert((await card.innerText()).includes("over 272,000 input tokens per request; higher rates apply to the full request"), `${engineName}: ${name} hides the long-context threshold.`);
     for (const expected of rates) {
-      assert((await tier.innerText()).toUpperCase().includes(expected), `${engineName}: ${name} long-context rate is missing ${expected.replace("\n", " ")}.`);
+      assert((await tier.innerText()).toUpperCase().includes(expected), `${engineName}: ${name} long-context rate is missing ${expected.replaceAll("\n", " ")}.`);
     }
   }
 

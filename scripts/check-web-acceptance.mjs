@@ -34,7 +34,15 @@ const element = (id) => {
   return elements.get(id);
 };
 navButtons.push(element('review-tab'), element('anatomy-tab'), element('evidence-tab'));
-const document = { getElementById: element, querySelector: element, querySelectorAll() { return []; }, body: element('body') };
+const document = {
+  getElementById: element, querySelector: element, querySelectorAll() { return []; }, body: element('body'),
+  createElement(tagName) {
+    return {
+      tagName, children: [], classList: { add() {} },
+      appendChild(child) { this.children.push(child); return child; },
+    };
+  },
+};
 const context = { TextEncoder, crypto: webcrypto, document, window: { scrollTo() {} } };
 runInNewContext(read('web/growth-engine.js'), context);
 runInNewContext(read('web/evidence-tools.js'), context);
