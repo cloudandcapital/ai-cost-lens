@@ -10,7 +10,7 @@ await buildOpenAITokenizer();
 
 let html = await readFile(resolve(web, "index.html"), "utf8");
 const css = await readFile(resolve(web, "styles.css"), "utf8");
-const welcomeArt = await readFile(resolve(web, "brand/ai-cost-lens-optic-v2.png"));
+
 const startArrow = await readFile(resolve(web, "brand/arrow-right.svg"));
 let designerCSS = await readFile(resolve(web, "designer.css"), "utf8");
 for (const font of [
@@ -22,6 +22,11 @@ for (const font of [
 ]) {
   const bytes = await readFile(resolve(web, "brand/fonts", font));
   designerCSS = designerCSS.replaceAll(`url("brand/fonts/${font}")`, `url("data:font/woff2;base64,${bytes.toString("base64")}")`);
+}
+for (const name of ["desk.webp", "bodoni-bold.ttf", "playfair-regular.ttf", "playfair-italic.ttf", "dm-sans-regular.ttf", "dm-sans-bold.ttf"]) {
+  const content = await readFile(resolve(web,"brand","cafe",name));
+  const mime = name.endsWith(".ttf") ? "font/ttf" : "image/webp";
+  designerCSS = designerCSS.replaceAll('url("brand/cafe/'+name+'")', 'url("data:'+mime+';base64,'+content.toString("base64")+'")');
 }
 const brandWordmark = await readFile(resolve(web, "brand/cloud-and-capital-wordmark.png"));
 const data = await readFile(
@@ -74,7 +79,6 @@ app = app.replace(
   `  state.data = ${data.trim()};\n  state.demoData = cloneData(state.data);\n  state.growthDemoData = ${growthData.trim()};\n  renderAll();`,
 );
 html = html
-  .replace('src="brand/ai-cost-lens-optic-v2.png"', () => `src="data:image/png;base64,${welcomeArt.toString("base64")}"`)
   .replaceAll('src="brand/arrow-right.svg"', () => `src="data:image/svg+xml;base64,${startArrow.toString("base64")}"`)
   .replace('<link rel="stylesheet" href="styles.css" />', () => `<style>${css}</style>`)
   .replace('<link rel="stylesheet" href="designer.css" />', () => `<style>${designerCSS}</style>`)

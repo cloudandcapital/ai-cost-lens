@@ -78,6 +78,7 @@
         </button>
       </nav>
 
+      <main>
       <label class="mobile-section-picker" for="mobile-section-nav">
         <span>Review section</span>
         <select id="mobile-section-nav">
@@ -91,39 +92,39 @@
         </select>
       </label>
 
-      <main>
         <section class="lens-welcome" id="lens-welcome" aria-labelledby="welcome-title">
           <div class="welcome-hero">
             <div class="welcome-heading">
               <p class="kicker">FREE TOOL</p>
               <h1 id="welcome-title">AI Cost Lens</h1>
-              <p class="welcome-question">Is the cheaper AI<br /> actually <em>costing you more?</em></p>
-              <p class="welcome-copy">Compare two tools or plans, including the time you spend checking and fixing their work. Or start with a bill to see the costs you can account for.</p>
+              <p class="welcome-question">Is the cheaper plan<br /> <em>costing you more?</em></p>
+              <p class="welcome-copy">I can tell you which subscription costs less in about five seconds. I’d also like to know how much of your afternoon you spent fixing the answers.</p>
             </div>
             <div class="welcome-art" aria-hidden="true">
-              <img src="brand/ai-cost-lens-optic-v2.png" alt="" width="1536" height="1024" decoding="async" />
+              <span class="cafe-art"></span>
             </div>
           </div>
           <div class="welcome-actions">
             <button class="welcome-path" id="welcome-compare" type="button" aria-label="Compare two options">
               <span class="path-eyebrow">Two tools or plans</span>
               <span class="path-title">Compare two options</span>
-              <span class="path-copy">Start with monthly charges and a small sample of the same work.</span>
+              <span class="path-copy">Compare the price, the time you spend checking the work and how much you can use.</span>
               <span class="path-arrow" aria-hidden="true"><img src="brand/arrow-right.svg" width="26" height="26" alt="" /></span>
             </button>
             <button class="welcome-path" id="welcome-spending" type="button" aria-label="Review my AI spending">
               <span class="path-eyebrow">Your costs and usage</span>
               <span class="path-title">Review my AI spending</span>
-              <span class="path-copy">Start with a bill or subscription, then add the records you have.</span>
+              <span class="path-copy">Start with one bill or several subscriptions. Add usage records if you have them.</span>
               <span class="path-arrow" aria-hidden="true"><img src="brand/arrow-right.svg" width="26" height="26" alt="" /></span>
             </button>
           </div>
-          <p class="welcome-local">No account or connection needed. Your files are read in this browser.</p>
+          <p class="welcome-local">You can start without a file or a login. Any files you choose are read in this browser.</p>
           <div class="welcome-example">
-            <p><strong>A lower subscription price is only part of the picture.</strong> Extra review time and fewer usable outputs can change which option costs less.</p>
+            <p><strong>Want to look around first?</strong> Try a fictional company’s bill and see what happened to the cost of getting the work done.</p>
             <button class="text-button" id="welcome-example" type="button">Explore an example <span aria-hidden="true">→</span></button>
-            <a href="guide.html">Read the guide <span aria-hidden="true">→</span></a>
+            <a href="guide.html">Full tool guide <span aria-hidden="true">→</span></a>
           </div>
+          <nav class="lens-links" aria-label="More from Cloud and Capital"><a href="https://cloudandcapital.com/insights/using-ai-cost-lens" target="_blank" rel="noopener noreferrer">Walk through the $40 example</a><a href="https://cloudandcapital.com/tools">All free tools</a></nav>
         </section>
         <section class="bill-review-screen" id="bill-review-screen" aria-labelledby="bill-review-title">
           <div class="eyebrow-row">
@@ -138,14 +139,14 @@
             </div>
             <div class="workload-intro">
               <strong id="bill-source-title">Saved dashboard exports</strong>
-              <p id="bill-source-copy">Total cost and usage mix are real evidence. Unsupported allocations stay blank.</p>
+              <p id="bill-source-copy">Start with the total. If the records can’t tell us what a model or team cost, I’ll leave that amount blank.</p>
             </div>
           </div>
 
           <article class="finding" aria-labelledby="bill-finding-title">
             <div class="finding-mark" aria-hidden="true">↘</div>
             <div>
-              <p class="kicker">THE FINANCE READ</p>
+              <p class="kicker">WHAT THE BILL SHOWS</p>
               <h2 id="bill-finding-title"></h2>
               <p class="finding-limit" id="bill-finding-limit"></p>
             </div>
@@ -202,10 +203,10 @@
           <section class="opportunity-section" aria-labelledby="bill-ledger-title">
             <div class="section-heading">
               <div>
-                <p class="kicker">THE JUDGMENT</p>
+                <p class="kicker">WHAT I’D CHECK</p>
                 <h2 id="bill-ledger-title">What to act on, and what to leave alone</h2>
               </div>
-              <p id="bill-ledger-intro">This separates what the bill proves from what still needs testing.</p>
+              <p id="bill-ledger-intro">Here’s what the bill tells us and what I’d check before changing anything.</p>
             </div>
             <div class="opportunity-ledger" id="bill-opportunity-ledger"></div>
           </section>
@@ -233,7 +234,7 @@
           <div class="title-grid">
             <div>
               <p class="kicker" id="review-kicker">FINANCE FIRST AI SPEND REVIEW</p>
-              <h1 id="review-title" tabindex="-1">What did one ready result really cost?</h1>
+              <h1 id="review-title" tabindex="-1">What did one usable result cost?</h1>
             </div>
             <div class="workload-intro">
               <strong id="workload-name"></strong>
@@ -246,7 +247,7 @@
             <div><dt>Before switching</dt><dd id="simple-switch-check"></dd></div>
           </dl>
 
-          <div class="evidence-summary" id="review-evidence-summary" aria-label="Period and cost source"></div>
+          <div class="evidence-summary" id="review-evidence-summary" role="group" aria-label="Period and cost source"></div>
           <div class="review-next-actions" id="simple-edit-actions" hidden>
             <button class="text-button" id="edit-simple-comparison" type="button">Edit this comparison</button>
           </div>
@@ -318,7 +319,7 @@
                   </div>
                 </section>
               </div>
-              <aside class="lumen-panel" aria-labelledby="lumen-panel-title">
+              <section class="lumen-panel" aria-labelledby="lumen-panel-title">
                 <div class="lumen-orbit" aria-hidden="true">L</div>
                 <p class="kicker inverse">LUMEN'S READ</p>
                 <h3 id="lumen-panel-title"></h3>
@@ -326,7 +327,7 @@
                 <div class="lumen-signals" id="lumen-signals"></div>
                 <button class="lumen-button" id="open-lumen" type="button">Open Lumen's guided read</button>
                 <small>Deterministic explanations using only this calculated review. Lumen never changes the math and does not contact an AI API.</small>
-              </aside>
+              </section>
             </div>
             <details class="methodology-note">
               <summary>How this works and what the terms mean</summary>
@@ -405,14 +406,14 @@
                 <p class="calculation-note" id="planning-rounding-note"></p>
                 <div class="variance-notes" id="variance-notes"></div>
               </div>
-              <aside class="payback-card" aria-labelledby="payback-title">
+              <section class="payback-card" aria-labelledby="payback-title">
                 <p class="kicker inverse">PAYBACK WINDOW</p>
                 <h3 id="payback-title">Would the proposed route pay back in time?</h3>
                 <strong id="payback-verdict"></strong>
                 <p id="payback-copy"></p>
                 <dl id="payback-metrics"></dl>
                 <p class="calculation-note" id="payback-basis-note"></p>
-              </aside>
+              </section>
             </div>
           </section>
 
@@ -453,10 +454,9 @@
           </div>
           <div class="section-page-title">
             <p class="kicker">COST ANATOMY</p>
-            <h1 id="anatomy-title">The bill is bigger than tokens.</h1>
+            <h1 id="anatomy-title">What else went into the cost?</h1>
             <p>
-              A cheaper rate can disappear after retries, review, or infrastructure. The
-              breakdown keeps each part visible instead of burying everything in one total.
+              The token price went down. Did you have to run the request three times to get an answer you could use? Check retries, review time and infrastructure costs here.
             </p>
           </div>
 
@@ -484,8 +484,8 @@
           </div>
           <div class="section-page-title">
             <p class="kicker">OPPORTUNITIES</p>
-            <h1 id="opportunities-workbench-title">Where is the credible opportunity?</h1>
-            <p>Each finding shows its evidence basis, financial confidence, overlap, and next step. Candidate amounts are never added together and called savings.</p>
+            <h1 id="opportunities-workbench-title">Which change is worth a closer look?</h1>
+            <p>Two ideas can point to the same dollars. Check what supports each estimate, where it overlaps with another idea and what to test before counting on the savings.</p>
           </div>
           <div class="workbench-summary" id="opportunity-summary"></div>
           <div class="opportunity-workbench-list" id="opportunity-workbench-list"></div>
@@ -498,7 +498,7 @@
               </div>
               <span class="mode-tag">LOCAL FILE · NO PROMPTS REQUIRED</span>
             </div>
-            <p class="request-review-intro">Add a CSV or JSON request log, including a LiteLLM spend-log export, to break down spend, calculate an evidence-gated run rate, and detect duplicate records, failed and repeated calls, retry loops, repeated uncached prefixes, oversized inputs, excessive outputs, reasoning intensity, and repeated tool use. Gateway spend remains separate from provider billing evidence. Your source file is parsed in this browser and is not uploaded.</p>
+            <p class="request-review-intro">Add a CSV or JSON request log, including a LiteLLM spend-log export, to see where the money went, estimate a run rate when the records support it, and detect duplicate records, failed and repeated calls, retry loops, repeated uncached prefixes, oversized inputs, excessive outputs, reasoning intensity, and repeated tool use. Gateway spend remains separate from provider billing evidence. Your source file is parsed in this browser and is not uploaded.</p>
             <div class="request-import-row">
               <label>
                 <span>Request log</span>
@@ -653,8 +653,8 @@
           </div>
           <div class="section-page-title">
             <p class="kicker">SIMULATE</p>
-            <h1 id="simulate-title">What if the workload changed?</h1>
-            <p>Reprice the observed token shape under one proposed model or operating change. Quality, latency, tools, and model behavior remain unproven until you test them.</p>
+            <h1 id="simulate-title">What would this work cost at a different rate?</h1>
+            <p>Use the token counts you recorded to price one change at a time. You’ll still need to test the results, response time and tool calls on the new setup.</p>
           </div>
           <p class="experiment-launch"><button class="text-button" id="start-controlled-test" type="button">Test one change with measured runs <span aria-hidden="true">→</span></button> Keep the starting setup and quality rule fixed while you test caching, batch, prompts, effort, or a model.</p>
           <form class="workbench-form" id="scenario-form" novalidate>
@@ -694,7 +694,7 @@
           <div class="section-page-title">
             <p class="kicker">VERIFY</p>
             <h1 id="verify-title">Did the cheaper route still do the job?</h1>
-            <p>Price can nominate a candidate. A comparable output sample determines whether it belongs in the decision.</p>
+            <p>Try the same tasks both ways. Bring the results here and check how often you got something you could use, how long it took and what you paid.</p>
           </div>
           <div class="verification-status" id="verification-status"></div>
           <section class="experiment-panel" id="experiment-panel" aria-labelledby="experiment-title">
@@ -867,7 +867,7 @@
           <div class="section-page-title">
             <p class="kicker">ACTUALS</p>
             <h1 id="actuals-title">Did the savings appear after the change?</h1>
-            <p>Enter the post-change period from your records. Compare recurring costs at the same ready-result volume, then show any one-time implementation cost separately. Amounts stay in the review currency.</p>
+            <p>Use your records from after the change. Compare what it cost to get the same number of usable results. Keep setup costs separate and use the same currency throughout.</p>
           </div>
           <aside class="experiment-actuals-note" id="experiment-actuals-note" hidden><strong>From test to production</strong><p id="experiment-actuals-copy"></p></aside>
           <form class="workbench-form actuals-form" id="actuals-form" novalidate>
@@ -1283,6 +1283,7 @@
         </div>
 
         <div id="simple-builder-fields" hidden>
+          <details class="example-how"><summary>Follow the $40 example</summary><p>Try these fictional numbers, or enter your own. Compare 100 tasks a month, value an hour at $30 and use a 75% minimum usable rate.</p><p><strong>Plan A</strong> costs $80. You checked 20 drafts, could use 18 and spent 60 minutes reviewing them.</p><p><strong>Plan B</strong> costs $40. You checked 20 drafts, could use 16 and spent 120 minutes reviewing them.</p><p>Leave approval unchecked for the example. The check is for tools you’ve actually cleared for your work.</p></details>
           <div class="path-requirements simple-requirements">
             <strong>No spreadsheet needed</strong>
             <span>Use estimates if that is all you have. The result will stay clearly labeled as a sample, not guaranteed savings.</span>
@@ -1347,7 +1348,7 @@
                 <label class="check-field field-wide"><input id="simple-approved" type="checkbox" /><span>I have confirmed both tools are okay to use for this work</span></label>
                 <p class="approval-change-note field-wide" id="simple-approval-note" role="status" hidden></p>
               </div>
-              <p class="sample-caveat" id="simple-example-caveat">Enter your own costs and sample results. For a worked example, choose Explore an example on the welcome screen.</p>
+              <p class="sample-caveat" id="simple-example-caveat">Open “Follow the $40 example” above for sample inputs. Use the same kind of task for both tools.</p>
             </div>
           </section>
         </div>
@@ -1700,7 +1701,8 @@
           <div>
             <p class="kicker">RATE SCENARIO · LOCAL ONLY</p>
             <h2 id="price-prompt-title">Price a prompt before you test a route.</h2>
-            <p>Compare current direct API list prices or one rate you supply. The estimate can find a route worth testing; it cannot prove equivalent quality or savings.</p>
+            <p id="prompt-date-notice" role="status" hidden></p>
+            <p>Compare direct API list prices or one rate you supply. The estimate can find a route worth testing; it cannot prove equivalent quality or savings.</p>
           </div>
           <button class="dialog-close" id="close-price-prompt" type="button" aria-label="Close prompt pricing">Close</button>
         </header>
@@ -1722,7 +1724,7 @@
               <label><span>Known input tokens <small>optional override</small></span><input id="prompt-input-tokens" type="number" min="0" step="1" placeholder="Estimate from prompt" /></label>
               <label><span>Expected output tokens</span><input id="prompt-output-tokens" type="number" min="0" step="1" value="500" /></label>
               <label><span>Calls per month</span><input id="prompt-calls" type="number" min="0" step="1" value="1000" aria-describedby="prompt-call-basis" /></label>
-              <label><span>Pricing date</span><input id="prompt-pricing-date" type="date" /></label>
+              <label><span>Pricing date</span><input id="prompt-pricing-date" type="date" aria-describedby="prompt-date-notice" /></label>
               <label><span>Retry calls</span><div class="input-suffix"><input id="prompt-retry-rate" type="number" min="0" max="100" step="0.1" value="0" /><em>%</em></div></label>
               <label><span>Cached input share</span><div class="input-suffix"><input id="prompt-cache-share" type="number" min="0" max="100" step="0.1" value="0" /><em>%</em></div></label>
               <label><span>Expected usable rate <small>optional</small></span><div class="input-suffix"><input id="prompt-usable-rate" type="number" min="0" max="100" step="0.1" placeholder="Not known" /><em>%</em></div></label>
@@ -1808,7 +1810,7 @@
           </section>
         </div>
 
-        <section class="price-results" id="price-results" aria-labelledby="price-results-title" hidden>
+        <section class="price-results" id="price-results" aria-labelledby="price-results-title" aria-describedby="price-token-summary" hidden>
           <div class="price-results-head">
             <div>
               <p class="kicker">ESTIMATED · NOT A SAVINGS CLAIM</p>

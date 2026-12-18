@@ -129,7 +129,7 @@ const invoice = spend.split('\n')[0] + '\nbaseline,2026-08-01,Unrelated subscrip
 el('prompt-pricing-date').value = '2026-11-30';
 await el('prompt-pricing-date').emit('change');
 const catalogHtml = el('model-catalog-rows').innerHTML;
-const currentCatalogModels = pricingCatalog.models.filter(model => !model.routed_to_model_id);
+const currentCatalogModels = pricingCatalog.models.filter(model => !model.routed_to_model_id || model.historical_prompt_option);
 assert.equal((catalogHtml.match(/class="model-catalog-card"/g) || []).length, currentCatalogModels.length);
 const novemberModels = currentCatalogModels.filter(model => !model.effective_at || model.effective_at <= '2026-11-30');
 const tieredCount = novemberModels.filter(model => model.long_context).length;
@@ -966,18 +966,18 @@ await el('price-prompt-form').emit('submit');
 assert.match(el('price-prompt-error').textContent, /before 2026-12-11/);
 assert.equal(el('price-results').hidden, true);
 assert.equal(el('download-price-estimate').disabled, true);
-for (const date of ['2026-12-11', '2026-12-13', '2026-12-20']) {
+for (const date of ['2026-12-11', '2026-12-13', '2026-12-20', '2026-12-21', '2026-12-31']) {
   el('prompt-pricing-date').value = date;
   await el('prompt-pricing-date').emit('change');
   await el('price-prompt-form').emit('submit');
   assert.equal(el('price-results').hidden, false, el('price-prompt-error').textContent);
   const currentRow = el('price-result-rows').innerHTML.split('</tr>')[0];
   assert(currentRow.includes('GPT-6.3 Astra'));
-  assert(currentRow.includes('checked 2026-12-13 · rate effective 2026-12-11'));
+  assert(currentRow.includes('checked 2026-12-18 · rate effective 2026-12-11'));
   assert(currentRow.includes('<td data-label="Per month">$28.00</td>'), currentRow);
   assert.equal(el('download-price-estimate').disabled, false);
 }
-el('prompt-pricing-date').value = '2026-12-21';
+el('prompt-pricing-date').value = '2027-01-01';
 await el('prompt-pricing-date').emit('change');
 await el('price-prompt-form').emit('submit');
 assert.equal(el('price-results').hidden, true);

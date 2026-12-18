@@ -131,6 +131,14 @@
   .guide h3 { font-family: var(--sans); font-weight: 500; }
   .guide .example { background: var(--surface); border: 1px solid var(--line); }
 
+  @media (min-width: 901px) and (max-width: 1199px) {
+    .question-nav { margin-inline: -4vw; padding-inline: 4vw; }
+  }
+  .metric-cell .metric-pair .metric-direction { color: var(--muted); }
+  @media (prefers-reduced-motion: reduce) {
+    .toast { transition: none; }
+  }
+  #prompt-date-notice { color: var(--ink); font-weight: 600; margin-block: 8px; }
   .question-nav { margin-top: 20px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
   .nav-item { font-family: var(--sans); font-size: 15px; min-height: 52px; border-color: var(--line); }
   .nav-item.active { background: var(--lens-sage-panel); color: var(--ink); }
@@ -227,7 +235,8 @@
   @media (max-width: 600px) {
     .shell { padding-inline: 20px; }
     .masthead { margin-inline: -20px; padding-inline: 20px; min-height: 86px; gap: 10px; }
-    .wordmark { display: grid; gap: 3px; }
+    /* Avoid retaining the desktop grid width after a WebKit resize. */
+    .masthead .wordmark { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; gap: 3px; }
     .masthead .wordmark span { font-size: clamp(17px, 4.8vw, 21px); }
     .wordmark small { font-size: 9px; }
     .header-actions :is(.text-button, .file-button) { font-size: 14px; }
@@ -264,4 +273,57 @@
     .builder-actions > span { font-size: 13px; }
     .shell > footer { margin-top: 30px; }
   }
+}
+
+/* The shared illustration and typography are local to this app. */
+@font-face{font-family:CCBodoni;font-weight:bold;font-style:normal;font-display:swap;src:url("brand/cafe/bodoni-bold.ttf") format("truetype")}
+@font-face{font-family:CCDisplay;font-weight:400;font-style:normal;font-display:swap;src:url("brand/cafe/playfair-regular.ttf") format("truetype")}
+@font-face{font-family:CCDisplay;font-weight:400;font-style:italic;font-display:swap;src:url("brand/cafe/playfair-italic.ttf") format("truetype")}
+@font-face{font-family:CCSans;font-weight:400;font-style:normal;font-display:swap;src:url("brand/cafe/dm-sans-regular.ttf") format("truetype")}
+@font-face{font-family:CCSans;font-weight:700;font-style:normal;font-display:swap;src:url("brand/cafe/dm-sans-bold.ttf") format("truetype")}
+@media screen{
+:root {--cc-serif: CCDisplay,Georgia,serif;--cc-sans: CCSans,Arial,sans-serif;--cc-brand: CCBodoni,Georgia,serif;--cc-green:#005431;--cc-line:#e39245;--cc-blush:#fce7e5;--cc-paper:#fff6ed}
+:root[data-color-mode="dark"] {--cc-green:#bce1c8;--cc-line:#ae7950;--cc-blush:#452e31;--cc-paper:#211f1d}
+.cafe-art {display:block;width:100%;aspect-ratio:1;pointer-events:none;background:url("brand/cafe/desk.webp") 50% 0 / 300% 200% no-repeat;filter:brightness(1.032);mix-blend-mode:darken}
+:root[data-color-mode="dark"] .cafe-art{display:none}
+:root {--serif:var(--cc-serif);--sans:var(--cc-sans)}
+:root:not([data-color-mode="dark"]){--cream:var(--cc-paper);--surface-soft:var(--cc-paper);--ink:#15140f;--muted:#5a4c45;--sage:var(--cc-green);--clay:#853f3c;--lens-rose-panel:var(--cc-blush);--lens-sage-panel:#e5ede1}
+body,.shell {font-family:var(--cc-sans)}
+body:not(.story-mode) .masthead {border-bottom:1px solid var(--cc-line)}
+.masthead .wordmark span {font:700 clamp(1.15rem,2.1vw,1.86rem)/1 var(--cc-brand);letter-spacing:-.04em}
+.masthead .wordmark small {font:700 .66rem/1.3 var(--cc-sans);letter-spacing:.11em;color:var(--cc-green)}
+.lens-welcome .welcome-heading h1,.guide h1,.guide h2 {font-family:var(--cc-serif);font-weight:400;line-height:1.1;letter-spacing:-.042em}
+.lens-welcome .welcome-heading h1 {font-size:clamp(2.85rem,6.1vw,5.6rem)}
+.lens-welcome .welcome-question {font:400 clamp(2.05rem,4.1vw,3.75rem)/1.11 var(--cc-serif);letter-spacing:-.038em;text-wrap:balance;margin-top:.3em}
+.lens-welcome .welcome-question em,.guide h1 em {color:var(--cc-green)}
+.lens-welcome .welcome-art {width:100%;max-width:22.25rem;margin:0 auto;align-self:center}
+.lens-welcome .welcome-copy {max-width:51ch;line-height:1.5;font-size:clamp(1.04rem,1.65vw,1.26rem)}
+.lens-welcome .path-title {font:400 clamp(1.65rem,2.9vw,2.55rem)/1.13 var(--cc-serif);letter-spacing:-.035em}
+.lens-welcome :is(.path-eyebrow,.kicker),.guide .kicker {font:700 .78rem/1.4 var(--cc-sans);letter-spacing:.1em}
+.lens-welcome .welcome-path {border-radius:.68rem}
+.lens-welcome .welcome-path:hover {border-color:var(--cc-green)}
+.lens-welcome :is(.welcome-local,.welcome-example) {font-size:.99rem;line-height:1.5}
+.lens-links {display:flex;flex-wrap:wrap;gap:0 1.5em;align-items:center;border-top:1px solid var(--cc-line);margin-top:1.35rem;padding:1rem 0}
+.lens-links a,.guide .short-guide {color:var(--cc-green);font:400 1.18rem/1.4 var(--cc-serif);min-height:44px;display:inline-flex;align-items:center;text-decoration:underline;text-underline-offset:.2em}
+.guide p,.guide li {font-family:var(--cc-sans);line-height:1.55}
+.guide section {border-top-color:var(--cc-line)}
+.guide h1 {font-size:clamp(2.55rem,5.2vw,4.4rem)}
+.guide h2 {font-size:clamp(1.8rem,3.25vw,2.9rem)}
+.guide .example {overflow-x:auto}
+#simple-builder-fields .example-how {border-block:1px solid var(--cc-line);margin:0 0 1em;padding:.4em 0}
+#simple-builder-fields .example-how summary {min-height:44px;font-weight:700;display:flex;align-items:center;color:var(--cc-green);cursor:pointer;gap:.55em}
+#simple-builder-fields .example-how summary::after {content:'+'}
+#simple-builder-fields .example-how[open] summary::after {content:'−'}
+#simple-builder-fields .example-how p {font-size:1rem;margin:0 0 .75rem;line-height:1.5}
+:root[data-color-mode="dark"] .lens-welcome .welcome-hero {grid-template-columns:1fr}
+:root[data-color-mode="dark"] .lens-welcome .welcome-art {display:none}
+@media(max-width:780px){.lens-welcome .welcome-hero {display:block;position:relative}.lens-welcome .welcome-heading h1{font-size:clamp(2.0rem,7.3vw,3.55rem);width:75%}
+.lens-welcome .welcome-art{display:block;position:absolute;top:0;right:0;width:min(22%,6rem)}
+.lens-welcome .welcome-question{margin-top:1.05rem;font-size:clamp(1.8rem,7.45vw,2.85rem);max-width:20ch}
+.lens-welcome .welcome-question br {display:none}
+.lens-welcome .welcome-actions{grid-template-columns:1fr;gap:.8rem}
+.lens-welcome .welcome-path{padding:1.12rem}
+.lens-welcome .welcome-example{grid-template-columns:1fr;gap:.5rem}
+.masthead .wordmark span{font-size:clamp(.92rem,4.8vw,1.4rem)}}
+
 }

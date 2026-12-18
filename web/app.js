@@ -5973,13 +5973,15 @@
     // Reset only when beginning a new draft, never on submit or its failure.
     // Native reset restores declared defaults and empties every file input.
     builderForm.reset();
+    const exampleHelp = document.querySelector("#simple-builder-fields .example-how");
+    if (exampleHelp) exampleHelp.open = false;
     reviewDialog.classList.remove("has-builder-path");
     clearSimpleErrors();
     document.getElementById("simple-approval-note").hidden = true;
     for (let index = 1; index <= 12; index++) document.getElementById(`tool-charge-${index}`).hidden = index > 2;
     document.getElementById("add-tool-charge").disabled = false;
     document.getElementById("tool-charge-status").textContent = "";
-    document.getElementById("simple-example-caveat").textContent = "Enter your own costs and sample results. For a worked example, choose Explore an example on the welcome screen.";
+    document.getElementById("simple-example-caveat").textContent = "Open “Follow the $40 example” above for sample inputs. Use the same kind of task for both tools.";
     document.getElementById("bill-history-input").open = false;
     document.getElementById("bill-budget-input").open = false;
     document.getElementById("review-file").value = "";
@@ -6236,6 +6238,7 @@
   let openAITokenizer = globalThis.AICostLensOpenAITokenizer;
   let openAITokenizerLoad = null;
   let pendingPriceRecord = null;
+  let pricingRevision = 0;
   const customPromptRateId = "custom/user-supplied-rate";
   const promptRouteControls = Object.freeze([
     { model: "prompt-current-model", mode: "prompt-current-mode", geography: "prompt-current-geography", wrapper: "prompt-current-rate-controls" },
@@ -6259,7 +6262,7 @@
 
   function promptModelOptions(blankLabel = "") {
     const groups = new Map();
-    pricingCatalog.models.filter((model) => !model.routed_to_model_id).forEach((model) => {
+    pricingCatalog.models.filter((model) => !model.routed_to_model_id || model.historical_prompt_option).forEach((model) => {
       if (!groups.has(model.provider)) groups.set(model.provider, []);
       groups.get(model.provider).push(model);
     });
@@ -6395,7 +6398,8 @@
     const task = document.getElementById("model-catalog-task").value;
     const pricingDate = document.getElementById("prompt-pricing-date").value || pricingCatalog.catalog_version;
     const tagLabels = { general: "General", reasoning: "Reasoning", coding: "Coding", high_volume: "High-volume", long_context: "Long context", multimodal: "Multimodal" };
-    const currentModels = pricingCatalog.models.filter((model) => !model.routed_to_model_id);
+    const currentModels = pricingCatalog.models.filter((model) => !model.routed_to_model_id ||
+      (model.historical_prompt_option && pricingDate <= model.last_verified_unrouted_at));
     const models = currentModels.filter((model) => {
       const matchesProvider = !provider || model.provider === provider;
       const matchesTask = !task || model.workload_tags.includes(task);
@@ -6455,7 +6459,7 @@
           return;
         }
         target.value = modelId;
-        updatePromptRouteControl(promptRouteControls.find((route) => route.model === target.id));
+        target.dispatchEvent(new Event("change"));
         showToast(`${pricingCatalog.models.find((model) => model.id === modelId).label} added to the comparison.`);
       });
     });
@@ -6475,24 +6479,48 @@
     const today = `${localNow.getFullYear()}-${String(localNow.getMonth() + 1).padStart(2, "0")}-${String(localNow.getDate()).padStart(2, "0")}`;
     document.getElementById("prompt-custom-effective").value = today;
     const pricingDateInput = document.getElementById("prompt-pricing-date");
-    pricingDateInput.min = pricingCatalog.effective_at;
-    pricingDateInput.max = pricingCatalog.review_by;
-    pricingDateInput.value = today < pricingCatalog.effective_at ? pricingCatalog.effective_at : today > pricingCatalog.review_by ? pricingCatalog.review_by : today;
+    const catalogDate = today < pricingCatalog.effective_at ? pricingCatalog.effective_at : today > pricingCatalog.review_by ? pricingCatalog.review_by : today;
+    let automaticDate = true;
+    const syncPricingDate = () => {
+      const ids = selectedPromptModelIds().filter(Boolean);
+      const customOnly = ids.length > 0 && ids.every((id) => id === customPromptRateId);
+      pricingDateInput.min = customOnly ? "" : pricingCatalog.effective_at;
+      pricingDateInput.max = customOnly ? "" : pricingCatalog.review_by;
+      if (automaticDate) pricingDateInput.value = customOnly ? today : catalogDate;
+      const date = pricingDateInput.value;
+      const notice = document.getElementById("prompt-date-notice");
+      notice.hidden = customOnly || today <= pricingCatalog.review_by;
+      notice.textContent = notice.hidden ? "" : date && date <= pricingCatalog.review_by && date >= pricingCatalog.effective_at
+        ? `Historical estimate for ${date}. Catalog review is overdue. Use your own rate for current pricing.`
+        : `Catalog review is overdue. Choose a date from ${pricingCatalog.effective_at} through ${pricingCatalog.review_by} or use only your own rate.`;
+      for (const model of pricingCatalog.models.filter((item) => item.historical_prompt_option)) {
+        document.querySelectorAll(`option[value="${model.id}"]`).forEach((option) => {
+          option.disabled = !date || date > model.last_verified_unrouted_at;
+          option.hidden = option.disabled;
+        });
+      }
+    };
+    syncPricingDate();
     promptRouteControls.forEach((route) => {
       updatePromptRouteControl(route);
       document.getElementById(route.model).addEventListener("change", () => {
         revealSelectedCustomRate();
         updatePromptRouteControl(route);
+        changePricingDate();
       });
     });
     const sources = pricingCatalog.sources.map((source) => `<a href="${escapeHtml(source.url)}" target="_blank" rel="noreferrer">${escapeHtml(source.provider)} (checked ${escapeHtml(source.checked_at)})</a>`).join(", ");
-    document.getElementById("prompt-catalog-stamp").innerHTML = `Catalog ${escapeHtml(pricingCatalog.catalog_version)}. Direct API list-price sources: ${sources}. Model-specific start dates are shown below; review again by ${escapeHtml(pricingCatalog.review_by)}. Earlier pricing snapshots remain in the repository. Deprecated Gemini IDs are excluded from current comparisons; request-log aliases retain their routing provenance. Processing mode, cache-write treatment, and geography are recorded per route.${today > pricingCatalog.review_by ? " Catalog review is overdue. The selected date is historical; refresh rates before using this for a current decision." : ""}`;
+    document.getElementById("prompt-catalog-stamp").innerHTML = `Catalog ${escapeHtml(pricingCatalog.catalog_version)}. Direct API list-price sources: ${sources}. Model-specific start dates are shown below; review again by ${escapeHtml(pricingCatalog.review_by)}. Earlier pricing snapshots remain in the repository. Deprecated Gemini IDs are excluded from current comparisons; request-log aliases retain their routing provenance. Processing mode, cache-write treatment, and geography are recorded per route.${today > pricingCatalog.review_by ? " Catalog review is overdue. Official estimates are historical until rates are refreshed." : ""}`;
     const providers = [...new Set(pricingCatalog.models.map((model) => model.provider))];
     document.getElementById("model-catalog-provider").innerHTML = '<option value="">All providers</option>' + providers.map((provider) => `<option value="${escapeHtml(provider)}">${escapeHtml(provider)}</option>`).join("");
     document.getElementById("model-catalog-search").addEventListener("input", renderModelCatalog);
     document.getElementById("model-catalog-provider").addEventListener("change", renderModelCatalog);
     document.getElementById("model-catalog-task").addEventListener("change", renderModelCatalog);
-    const changePricingDate = () => {
+    const changePricingDate = (event) => {
+      pricingRevision += 1;
+      if (event) automaticDate = false;
+      syncPricingDate();
+      document.getElementById("price-prompt-error").classList.remove("visible");
       pendingPriceRecord = null;
       document.getElementById("price-results").hidden = true;
       document.getElementById("download-price-estimate").disabled = true;
@@ -6511,6 +6539,7 @@
       }
       target.value = customPromptRateId;
       updatePromptRouteControl(promptRouteControls.find((route) => route.model === target.id));
+      changePricingDate();
       const customCard = document.getElementById("prompt-custom-rate");
       customCard.open = true;
       customCard.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -6549,7 +6578,7 @@
       const difference = result.monthly_difference_from_current_usd;
       const differenceClass = difference < 0 ? "price-difference-lower" : difference > 0 ? "price-difference-higher" : "";
       const usable = result.estimated_cost_per_usable_result_usd === null ? "Not modeled" : promptPriceMoney(result.estimated_cost_per_usable_result_usd);
-      const priceBasis = result.pricing_basis === "user_supplied" ? `user-supplied · effective ${result.pricing_effective_at}` : `official list · checked ${result.pricing_verified_at} · rate effective ${result.pricing_effective_at}${result.promotional_rate_guaranteed_through ? ` · ${result.model_id === "openai/gpt-5.6-sol" ? "promotional rate available at least through" : "rate changes after"} ${result.promotional_rate_guaranteed_through}` : ""}`;
+      const priceBasis = result.pricing_basis === "user_supplied" ? `user-supplied · effective ${result.pricing_effective_at}` : `official list · checked ${result.pricing_verified_at} · ${result.model_id === "openai/gpt-5.6-sol" && !result.promotional_rate_guaranteed_through ? "verified from" : "rate effective"} ${result.pricing_effective_at}${result.promotional_rate_guaranteed_through ? ` · ${result.model_id === "openai/gpt-5.6-sol" ? "promotional rate available at least through" : "rate changes after"} ${result.promotional_rate_guaranteed_through}` : ""}`;
       return `<tr>
         <td class="price-route-name"><strong>${escapeHtml(result.label)}</strong><span>${escapeHtml(result.provider)} · ${escapeHtml(modeLabel(result.processing_mode))} · ${escapeHtml(geographyLabel(result.geography, result.geography_multiplier))}${result.pricing_adjustment === "long_context" ? " · long-context rates" : ""}${result.role === "current" ? " · current" : ""}</span><small>${wholeNumber(result.input_tokens)} input · ${result.input_token_method === "openai_o200k_base_exact_raw_text" ? "exact raw-text count" : result.input_token_method === "manual" ? "entered count" : "estimated count"} · ${escapeHtml(priceBasis)}</small></td>
         <td data-label="Per call">${promptPriceMoney(result.estimated_cost_per_call_usd)}</td>
@@ -6571,7 +6600,8 @@
       : tokenMethods.size === 1 && tokenMethods.has("openai_o200k_base_exact_raw_text")
         ? "exact OpenAI raw-text count"
         : "provider-aware input counts";
-    document.getElementById("price-token-summary").textContent = `${wholeNumber(basis.output_tokens)} expected output tokens · ${tokenMethod}`;
+    const historical = !document.getElementById("prompt-date-notice").hidden;
+    document.getElementById("price-token-summary").textContent = `${historical ? "Historical estimate" : "Pricing date"} ${basis.pricing_date} · ${wholeNumber(basis.output_tokens)} expected output tokens · ${tokenMethod}`;
     document.getElementById("price-result-read").textContent = !alternatives.length
       ? `${current.label} is priced at ${promptPriceMoney(current.estimated_monthly_cost_usd)} per month under these assumptions. Add an alternative to compare routes.`
       : lowest.role === "current"
@@ -6642,6 +6672,7 @@
     button.textContent = "Calculating…";
     try {
       const pricingDate = document.getElementById("prompt-pricing-date").value;
+      if (!pricingDate) throw new Error("Choose a pricing date.");
       const routes = selectedPromptRoutes();
       const modelIds = routes.map((route) => route.model_id);
       const customModels = modelIds.includes(customPromptRateId) ? [readPromptCustomModel(pricingDate)] : [];
@@ -6656,7 +6687,9 @@
         return model;
       });
       if (String(manualTokens).trim() === "" && selectedModels.some((model) => model.provider === "OpenAI")) {
+        const revision = pricingRevision;
         await ensureOpenAITokenizer();
+        if (revision !== pricingRevision) return;
       }
       const modelTokenEstimates = Object.fromEntries(selectedModels.map((model) => [
         model.id,
