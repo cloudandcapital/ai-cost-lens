@@ -107,7 +107,7 @@ console.log(JSON.stringify({catalog, comparison, record}));
     payload = json.loads(result.stdout)
     catalog = payload["catalog"]
     assert catalog["schema_version"] == "ai-cost-lens-pricing-catalog/0.5"
-    assert catalog["catalog_version"] == "2026-12-13"
+    assert catalog["catalog_version"] == "2026-12-18"
     assert {model["provider"] for model in catalog["models"]} == {
         "OpenAI",
         "Anthropic",
@@ -216,7 +216,7 @@ console.log(JSON.stringify(Object.fromEntries(catalog.models.map((model) => [mod
         "openai/gpt-6-astra": ((10, 1, 50), (5, 0.5, 25)),
         "openai/gpt-6-sol": ((2, 0.2, 10), (1, 0.1, 5)),
         "openai/gpt-6-luna": ((0.1, 0.01, 0.5), (0.05, 0.005, 0.25)),
-        "openai/gpt-5.6-sol": ((4, 0.4, 20), (2, 0.2, 10)),
+        "openai/gpt-5.6-sol": ((5, 0.5, 30), (2.5, 0.25, 15)),
         "openai/gpt-5.6-terra": ((2, 0.2, 12), (1, 0.1, 6)),
         "openai/gpt-5.6-luna": ((0.2, 0.02, 1.2), (0.1, 0.01, 0.6)),
         "anthropic/claude-fable-5.2": ((8, 0.2, 40), (4, 0.1, 20)),
@@ -240,6 +240,7 @@ console.log(JSON.stringify(Object.fromEntries(catalog.models.map((model) => [mod
             "anthropic/claude-sonnet-5.5": ((2, 0.1, 10), (1, 0.05, 5)),
             "anthropic/claude-haiku-5.5": ((0.1, 0.01, 0.5), (0.05, 0.005, 0.25)),
             "google/gemini-3.6-flash": ((0.75, 0.075, 3.75), (0.375, 0.0375, 1.875)),
+            "google/gemini-4-carbon": ((4, 0.2, 20), (2, 0.1, 10)),
             "google/gemini-4-argon": ((4, 0.2, 20), (2, 0.1, 10)),
             "openai/gpt-6.3-astra": ((8, 0.4, 40), (4, 0.2, 20)),
             "openai/gpt-6.2-astra": ((8, 0.4, 40), (4, 0.2, 20)),
@@ -332,7 +333,7 @@ const gemini = engine.priceModel(byId["google/gemini-3.8-flash"], {
   ...base, cached_input_share: 0, cache_storage_token_hours_per_month: 2_000_000,
 }, {processing_mode: "priority", geography: "global"});
 const openai = engine.priceModel(byId["openai/gpt-5.6-sol"], {
-  ...base, input_tokens: 300000, output_tokens: 1000,
+  ...base, pricing_date: "2026-11-30", input_tokens: 300000, output_tokens: 1000,
 }, {processing_mode: "flex", geography: "regional"});
 let unsupported = false;
 try { engine.priceModel(byId["anthropic/claude-sonnet-5"], base, {processing_mode: "flex"}); }
@@ -630,9 +631,10 @@ const catalog = require(process.argv[1]);
 const engine = require(process.argv[2]);
 const older = require(process.argv[3]);
 const selected = engine.selectCatalog([catalog, older], "2026-09-22");
-const current = engine.selectCatalog([catalog, older], "2026-12-13");
+const current = engine.selectCatalog([catalog, older], "2026-12-18");
 const model = catalog.models.find((item) => item.id === "openai/gpt-5.6-sol");
 const longContext = engine.priceModel(model, {
+  pricing_date: "2026-11-30",
   input_tokens: 300000, output_tokens: 10000, calls_per_month: 1,
   retry_rate: 0, cached_input_share: 0, usable_rate: null, batch: false,
 });
@@ -643,24 +645,24 @@ let invalidDateRejected = false;
 let expiredCatalogRejected = false;
 try {
   engine.priceModel(model, {
-    input_tokens: 1000000, output_tokens: 60000, calls_per_month: 1,
+    pricing_date: "2026-11-30", input_tokens: 1000000, output_tokens: 60000, calls_per_month: 1,
     retry_rate: 0, cached_input_share: 0, usable_rate: null, batch: false,
   });
 } catch (_error) { contextRejected = true; }
 try {
   engine.priceModel(model, {
-    input_tokens: 1, output_tokens: 128001, calls_per_month: 1,
+    pricing_date: "2026-11-30", input_tokens: 1, output_tokens: 128001, calls_per_month: 1,
     retry_rate: 0, cached_input_share: 0, usable_rate: null, batch: false,
   });
 } catch (_error) { outputRejected = true; }
 try {
   engine.priceModel(model, {
-    input_tokens: null, output_tokens: 1, calls_per_month: 1,
+    pricing_date: "2026-11-30", input_tokens: null, output_tokens: 1, calls_per_month: 1,
     retry_rate: 0, cached_input_share: 0, usable_rate: null, batch: false,
   });
 } catch (_error) { missingRejected = true; }
 try { engine.selectCatalog([catalog], "2026-02-31"); } catch (_error) { invalidDateRejected = true; }
-try { engine.requireCatalogDateCoverage(catalog, "2026-12-21"); } catch (_error) { expiredCatalogRejected = true; }
+try { engine.requireCatalogDateCoverage(catalog, "2027-01-01"); } catch (_error) { expiredCatalogRejected = true; }
 console.log(JSON.stringify({selected: selected.catalog_version, current: current.catalog_version, longContext, contextRejected, outputRejected, missingRejected, invalidDateRejected, expiredCatalogRejected}));
 """
     result = subprocess.run(
@@ -679,7 +681,7 @@ console.log(JSON.stringify({selected: selected.catalog_version, current: current
     assert result.returncode == 0, result.stderr
     payload = json.loads(result.stdout)
     assert payload["selected"] == "2026-09-22"
-    assert payload["current"] == "2026-12-13"
+    assert payload["current"] == "2026-12-18"
     assert payload["longContext"]["pricing_adjustment"] == "long_context"
     assert payload["longContext"]["rates_per_1m_tokens"] == {
         "input": 8,

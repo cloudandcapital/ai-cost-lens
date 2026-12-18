@@ -215,6 +215,8 @@
     if (model.unsupported_combinations?.includes(`${pricedMode}+${event.inference_geography || "global"}`)) return null;
     if ((model.promotional_rate_guaranteed_through && eventDate > model.promotional_rate_guaranteed_through) ||
       (model.scheduled_rate_change && eventDate >= model.scheduled_rate_change.effective_at)) return null;
+    if (model.rate_change && eventDate > model.rate_change.prior_through &&
+      eventDate < model.rate_change.effective_at) return null;
     const currentRates = model[pricedMode];
     const base = currentRates && model.rate_change && eventDate <= model.rate_change.prior_through
       ? { ...currentRates, ...(model.rate_change.prior_rates[pricedMode] || {}) }
@@ -261,7 +263,7 @@
       + cacheWrite * (cacheWriteRate || 0)
       + event.output_tokens * rates.output
     ) / 1_000_000 + storageCost;
-    const appliedRateChange = model.rate_change && eventDate >= model.rate_change.effective_at
+    const appliedRateChange = model.rate_change && !model.rate_change.unconfirmed_transition && eventDate >= model.rate_change.effective_at
       ? {
           provider: model.provider,
           model: model.label || model.model || model.id,
@@ -275,6 +277,7 @@
       priced_model_id: model.id,
       pricing_date: eventDate,
       applied_rate_change: appliedRateChange,
+      first_observed_rate_date: model.rate_change?.unconfirmed_transition ? model.rate_change.effective_at : null,
     };
   }
 
@@ -1033,6 +1036,11 @@
         }
         if (actual.priced_model_id !== reference.priced_model_id || actual.routed_model_id !== reference.routed_model_id) {
           limitations.push("A model or routing transition crosses the comparison boundary and cannot be labeled an official rate effect");
+          break;
+        }
+        if (actual.first_observed_rate_date && priorPeriod.end < actual.first_observed_rate_date &&
+          actual.pricing_date >= actual.first_observed_rate_date) {
+          limitations.push("An unconfirmed rate transition crosses the comparison boundary");
           break;
         }
         referenceCalculations.push(reference);

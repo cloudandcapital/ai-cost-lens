@@ -516,7 +516,7 @@ async function verifyEditableComparison(page, { mobile = false, replacementPromp
 
 async function verifyGuide(page, origin) {
   await page.goto(`${origin}/guide.html`);
-  await page.getByRole("heading", { name: "Understand your AI costs. Start with what you have.", exact: true }).waitFor({ state: "visible" });
+  await page.getByRole("heading", { name: "What do you have in front of you?", exact: true }).waitFor({ state: "visible" });
   assert((await page.locator(".guide table").innerText()).includes("$4.25"), "The worked example did not load.");
   assert(await page.locator(".guide").evaluate((element) => getComputedStyle(element).maxWidth !== "none"), "The guide stylesheet did not load.");
   assert(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 1, "The guide caused horizontal overflow.");
@@ -608,7 +608,10 @@ async function verifyControlledTest(page, engineName, { mobile = false } = {}) {
   assert((await page.locator("#experiment-candidate-label").inputValue()) === "Changed test setup", `${engineName}: the test borrowed review route labels.`);
   await page.locator("#experiment-baseline-caching").fill("Off");
   await page.locator("#experiment-candidate-caching").fill("On");
-  await page.locator("#experiment-unchanged").check();
+  const unchanged = page.locator("#experiment-unchanged");
+  await unchanged.focus();
+  if (!(await unchanged.isChecked())) await page.keyboard.press("Space");
+  assert(await unchanged.isChecked(), `${engineName}: unchanged experiment settings could not be confirmed by keyboard.`);
   await page.locator('#experiment-plan button[type="submit"]').click();
   assert(await page.locator("#experiment-locked").isVisible(), `${engineName}: the test did not lock: ${await page.locator("#experiment-error").innerText()}`);
   for (const [index, run] of example.runs.entries()) {
@@ -730,6 +733,11 @@ async function priceAndUsageFlow(engineName, engine, origin) {
     const option = page.locator(`#${id} option[value="openai/gpt-6.3-astra"]`);
     assert(await option.count() === 1 && await option.textContent() === "GPT-6.3 Astra", `${engineName}: missing Astra in ${id}.`);
   }
+  await page.locator("#prompt-pricing-date").fill("2026-12-18");
+  assert(await page.locator('#prompt-current-model option[value="google/gemini-4-argon"]').evaluate((option) => option.disabled && option.hidden),
+    `${engineName}: Argon was offered after the routing change.`);
+  assert(await page.locator('#prompt-current-model option[value="google/gemini-4-carbon"]').evaluate((option) => !option.disabled && !option.hidden),
+    `${engineName}: Carbon is missing from the current model list.`);
   await page.locator("#prompt-pricing-date").fill("2026-12-11");
   await currentModel.selectOption("openai/gpt-6.3-astra");
   await page.locator("#calculate-prompt-price").click();
@@ -769,7 +777,7 @@ async function priceAndUsageFlow(engineName, engine, origin) {
       assert(row.toUpperCase().includes(expected), `${engineName}: ${name} missing ${expected.replaceAll("\n", " ")}.`);
     }
     const provenance = await card.locator(".model-catalog-card-head span").textContent();
-    const expectedCheck = name.startsWith("Claude ") ? "2026-12-06" : "2026-11-29";
+    const expectedCheck = name === "Gemini 4 Argon" ? "2026-11-29" : "2026-12-18";
     assert(provenance.includes(`checked ${expectedCheck}`), `${engineName}: ${name} is missing its checked date: ${provenance}`);
   }
   for (const oldName of ["Gemini 3.5 Flash", "Gemini 3.7 Flash"]) {
@@ -845,7 +853,10 @@ async function priceAndUsageFlow(engineName, engine, origin) {
   await page.locator("#close-price-prompt").click();
   await page.locator("#start-review").click();
   await page.locator('[data-builder-mode="simple"]').click();
-  assert((await page.locator("#simple-example-caveat").innerText()).includes("Enter your own costs"),
+  assert(!(await page.locator("#simple-builder-fields .example-how").evaluate((details) => details.open)),
+    `${engineName}: the sample instructions were open in a fresh comparison.`);
+  assert((await page.locator("#simple-example-caveat").innerText()).trim() ===
+    "Open “Follow the $40 example” above for sample inputs. Use the same kind of task for both tools.",
     `${engineName}: a fresh comparison retained the prompt-estimate caveat.`);
   for (const selector of ["#simple-current-cost", "#simple-current-checked", "#simple-other-usable", "#simple-hourly-rate", "#simple-quality-floor"]) {
     assert(await page.locator(selector).inputValue() === "", `${engineName}: example numbers were prefilled as user inputs.`);

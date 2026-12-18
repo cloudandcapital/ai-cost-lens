@@ -48,13 +48,17 @@ const laterSonnet=card(render('2026-10-07'),'Claude Sonnet 5.5');
 rate(earlySonnet,'Cached input','0.20');rate(laterSonnet,'Cached input','0.10');
 for(const [date,label] of [
  ['2026-11-28','GPT-6.2 Astra'],['2026-11-28','Gemini 3.5 Flash-Lite'],
- ['2026-12-01','GPT-5.6 Sol'],['2026-12-15','Gemini 4 Argon'],
- ['2026-12-10','GPT-6.3 Astra'],['2026-12-21','GPT-6.3 Astra']
+ ['2026-12-01','GPT-5.6 Sol'],['2026-12-17','GPT-5.6 Sol'],['2026-11-30','Gemini 4 Carbon'],
+ ['2026-12-10','GPT-6.3 Astra'],['2027-01-01','GPT-6.3 Astra']
 ]) {
  const html=card(render(date),label);
  assert(html.includes('disabled>Add</button>'),label+' date must not be addable');
  assert(!html.includes('class="model-catalog-rates"'),label+' displayed an unverified rate');
 }
+assert(!render('2026-12-15').includes('Gemini 4 Argon</a>'));
+rate(card(render('2026-12-15'),'Gemini 4 Carbon'),'Input','4.00');
+rate(card(render('2026-12-18'),'GPT-5.6 Sol'),'Output','30.00');
+rate(card(render('2026-12-31'),'GPT-5.6 Sol'),'Input','5.00');
 const launch=card(render('2026-12-11'),'GPT-6.3 Astra');
 rate(launch,'Input','8.00');rate(launch,'Cached input','0.40');rate(launch,'Output','40.00');
 assert(!launch.includes('disabled>Add</button>'));

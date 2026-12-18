@@ -64,7 +64,7 @@ for (const family of ['fable','mythos']) {
 def test_astra_63_pricing_and_december_review_boundaries():
     script = r"""
 const assert = require('node:assert/strict');
-const catalog = require('./web/data/pricing-catalog-v0.5.js');
+const catalog = require('./docs/pricing-snapshots/pricing-catalog-2026-12-13.js');
 const prior = require('./docs/pricing-snapshots/pricing-catalog-2026-12-06.js');
 const pricing = require('./web/pricing-engine.js');
 const usage = require('./web/usage-event-engine.js');

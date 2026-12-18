@@ -157,19 +157,24 @@
         const change = model.rate_change;
         isoDate(change.effective_at, `${model.id} rate-change date`);
         isoDate(change.prior_through, `${model.id} prior-rate end date`);
+        const nextDate = new Date(Date.parse(`${change.prior_through}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
+        // A documented gap only permits prices from the first verified observation onward.
+        const gap = change.unconfirmed_transition === true;
         if (change.prior_through < (model.effective_at || catalog.effective_at) ||
-          new Date(Date.parse(`${change.prior_through}T00:00:00Z`) + 86400000).toISOString().slice(0, 10) !== change.effective_at) {
-          throw new Error(`${model.id} rate history must have consecutive dates within the catalog.`);
+          (gap ? nextDate >= change.effective_at || change.effective_at !== change.verified_at ||
+            change.verified_at > model.verified_at || change.source_url !== model.source_url
+            : nextDate !== change.effective_at)) {
+          throw new Error(`${model.id} rate history must have consecutive dates or an explicitly verified gap within the catalog.`);
         }
         if (!/^https:\/\//.test(change.source_url || "")) throw new Error(`${model.id} rate change needs an HTTPS source.`);
-        if (change.effective_at > catalog.catalog_version) {
+        if (change.effective_at > catalog.catalog_version || gap) {
           isoDate(change.verified_at, `${model.id} future-rate verification date`);
           if (change.verified_at > model.verified_at || change.verified_at > matchingSource.checked_at ||
             change.verified_at > catalog.catalog_version || change.effective_at > catalog.review_by ||
             change.source_url !== model.source_url) {
             throw new Error(`${model.id} future rates need a verified provider source within the catalog review window.`);
           }
-          // A verified future profile must retain every current field for every mode.
+          // A verified future or nonconsecutive profile must retain every current field for every mode.
           // Partial prior profiles could apply a future charge to earlier usage.
           for (const mode of availableProcessingModes(model)) {
             for (const field of RATE_FIELDS.filter((field) => model[mode][field] !== undefined && model[mode][field] !== null)) {
@@ -221,7 +226,10 @@
   }
 
   function requireCatalogDateCoverage(catalog, usageDate) {
-    validateCatalog(catalog);
+    return checkDateWindow(validateCatalog(catalog), usageDate);
+  }
+
+  function checkDateWindow(catalog, usageDate) {
     isoDate(usageDate, "Pricing date");
     if (usageDate < catalog.effective_at) {
       throw new Error(`Pricing catalog ${catalog.catalog_version} is not effective until ${catalog.effective_at}.`);
@@ -324,6 +332,23 @@
   }
 
   function resolveRateProfile(model, scenario, routeOptions = {}) {
+    if (model.rate_change?.verified_at && !scenario.pricing_date) {
+      throw new Error(`${model.label} needs a pricing date to select its verified rate history.`);
+    }
+    if (model.rate_change && scenario.pricing_date > model.rate_change.prior_through &&
+      scenario.pricing_date < model.rate_change.effective_at) {
+      throw new Error(`${model.label} needs a freshly verified rate for ${scenario.pricing_date}. Use a supplied cost or rate for this gap.`);
+    }
+    if (model.routed_to_model_id && (!scenario.pricing_date || scenario.pricing_date > model.last_verified_unrouted_at)) {
+      throw new Error(`${model.label} is a historical route. Current requests use ${model.routed_to_model_id}; choose that model. Pricing during the unconfirmed transition cannot be inferred.`);
+    }
+    if (scenario.pricing_date && model.effective_at && scenario.pricing_date < model.effective_at) {
+      throw new Error(`${model.label} has no verified list price before ${model.effective_at}.`);
+    }
+    if (scenario.pricing_date && ((model.promotional_rate_guaranteed_through && scenario.pricing_date > model.promotional_rate_guaranteed_through) ||
+      (model.scheduled_rate_change && scenario.pricing_date >= model.scheduled_rate_change.effective_at))) {
+      throw new Error(`${model.label} needs a freshly verified rate for ${scenario.pricing_date}.`);
+    }
     const processingMode = String(routeOptions.processing_mode || scenario.processing_mode || (scenario.batch ? "batch" : "standard")).trim().toLowerCase();
     if (!PROCESSING_MODES.includes(processingMode)) throw new Error(`Processing mode must be one of: ${PROCESSING_MODES.join(", ")}.`);
     const priorRate = Boolean(model.rate_change && scenario.pricing_date && scenario.pricing_date <= model.rate_change.prior_through);
@@ -376,19 +401,6 @@
 
   function priceModel(model, rawScenario, routeOptions = {}) {
     const scenario = normalizeScenario(rawScenario);
-    if (model.rate_change?.verified_at && !scenario.pricing_date) {
-      throw new Error(`${model.label} needs a pricing date to select its verified rate history.`);
-    }
-    if (model.routed_to_model_id && (!scenario.pricing_date || scenario.pricing_date > model.last_verified_unrouted_at)) {
-      throw new Error(`${model.label} is a historical route. Current requests use ${model.routed_to_model_id}; choose that model. Pricing during the unconfirmed transition cannot be inferred.`);
-    }
-    if (scenario.pricing_date && model.effective_at && scenario.pricing_date < model.effective_at) {
-      throw new Error(`${model.label} has no verified list price before ${model.effective_at}.`);
-    }
-    if (scenario.pricing_date && ((model.promotional_rate_guaranteed_through && scenario.pricing_date > model.promotional_rate_guaranteed_through) ||
-      (model.scheduled_rate_change && scenario.pricing_date >= model.scheduled_rate_change.effective_at))) {
-      throw new Error(`${model.label} needs a freshly verified rate for ${scenario.pricing_date}.`);
-    }
     if (model.context_window_tokens && scenario.input_tokens + scenario.output_tokens > model.context_window_tokens) {
       throw new Error(`${model.label} cannot fit ${scenario.input_tokens + scenario.output_tokens} total tokens in its ${model.context_window_tokens}-token context window.`);
     }
@@ -489,6 +501,9 @@
     if (!selectedRoutes.length) throw new Error("Choose a current model.");
     if (uniqueIds.length !== selectedRoutes.length) throw new Error("Choose each comparison model only once. Change its processing mode inside the existing route instead of adding it twice.");
     if (uniqueIds.length > 4) throw new Error("Compare no more than four routes at once.");
+    if (uniqueIds.some((id) => byId.get(id)?.pricing_basis !== "user_supplied")) {
+      checkDateWindow(catalog, scenario.pricing_date || catalog.catalog_version);
+    }
     const results = selectedRoutes.map((route) => {
       const id = route.model_id;
       const model = byId.get(id);
