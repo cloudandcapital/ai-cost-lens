@@ -514,6 +514,44 @@ async function verifyEditableComparison(page, { mobile = false, replacementPromp
   assert(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 1, "Editable comparison caused horizontal overflow.");
 }
 
+// Pause the response, not the clock. The click must arrive before the app or
+// sample is ready and must only be honored if it is still the visitor's choice.
+async function verifyEarlyExample(page, origin, path, changeChoice = false) {
+  const url = new URL(path, origin).href;
+  let resume;
+  const hold = new Promise((resolve) => { resume = resolve; });
+  await page.route(url, async (route) => {
+    await hold;
+    await route.continue();
+  }, { times: 1 });
+  const request = page.waitForRequest(url);
+  try {
+    if (path === "app.js") {
+      await page.getByRole("link", { name: "Open the tool", exact: true }).click({ noWaitAfter: true });
+    } else {
+      await page.reload({ waitUntil: "domcontentloaded" });
+    }
+    await request;
+    await page.locator("#welcome-title").waitFor({ state: "visible" });
+    const example = page.locator("#welcome-example");
+    if (changeChoice) await example.press("Enter");
+    else await example.click({ noWaitAfter: true });
+    assert(await example.getAttribute("aria-busy") === "true", `Missed example click while waiting for ${path}.`);
+    if (changeChoice) await page.locator("#welcome-compare").click();
+  } finally {
+    resume();
+  }
+  await page.waitForLoadState("networkidle");
+  if (changeChoice) {
+    assert(await page.locator("#simple-builder-fields").isVisible(), "A late example replaced the new comparison.");
+    await page.locator("#close-review").click();
+  } else {
+    await page.locator("#review-title").waitFor({ state: "visible" });
+    assert((await page.locator("#toast").textContent()).includes("Cheaper bill example open"), "The first click must open the sample.");
+  }
+  assert((await page.locator("#welcome-example").getAttribute("aria-busy")) === null, "The loading state did not clear.");
+}
+
 async function verifyGuide(page, origin) {
   await page.goto(`${origin}/guide.html`);
   await page.getByRole("heading", { name: "What do you have in front of you?", exact: true }).waitFor({ state: "visible" });
@@ -522,8 +560,9 @@ async function verifyGuide(page, origin) {
   assert(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 1, "The guide caused horizontal overflow.");
   const a11y = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   assert(a11y.violations.length === 0, `Guide accessibility violations: ${axeSummary(a11y)}`);
-  await page.getByRole("link", { name: "Open the tool", exact: true }).click();
-  await page.locator("#welcome-title").waitFor({ state: "visible" });
+  await verifyEarlyExample(page, origin, "app.js");
+  await verifyEarlyExample(page, origin, "data/illustrative-review-result.json");
+  await verifyEarlyExample(page, origin, "data/illustrative-review-result.json", true);
 }
 
 async function verifyControlledTest(page, engineName, { mobile = false } = {}) {
