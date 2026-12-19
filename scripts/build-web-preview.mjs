@@ -10,6 +10,7 @@ await buildOpenAITokenizer();
 
 let html = await readFile(resolve(web, "index.html"), "utf8");
 const css = await readFile(resolve(web, "styles.css"), "utf8");
+const welcomeStart = await readFile(resolve(web, "welcome-start.js"), "utf8");
 
 const startArrow = await readFile(resolve(web, "brand/arrow-right.svg"));
 let designerCSS = await readFile(resolve(web, "designer.css"), "utf8");
@@ -79,6 +80,7 @@ app = app.replace(
   `  state.data = ${data.trim()};\n  state.demoData = cloneData(state.data);\n  state.growthDemoData = ${growthData.trim()};\n  renderAll();`,
 );
 html = html
+  .replace('<script src="welcome-start.js"></script>', () => `<script>${welcomeStart}</script>`)
   .replaceAll('src="brand/arrow-right.svg"', () => `src="data:image/svg+xml;base64,${startArrow.toString("base64")}"`)
   .replace('<link rel="stylesheet" href="styles.css" />', () => `<style>${css}</style>`)
   .replace('<link rel="stylesheet" href="designer.css" />', () => `<style>${designerCSS}</style>`)

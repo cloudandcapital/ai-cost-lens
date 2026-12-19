@@ -5,6 +5,41 @@
     <meta name="theme-color" content="#F5EEE9" />
     <script src="/color-mode-head.js"></script>
     <script type="module" src="/theme-init.js"></script>
+    <script>// Buttons can be visible before app.js is ready. Replay only the most recent choice.
+(() => {
+  let pending;
+  let originalLabel;
+
+  function clear() {
+    if (!pending) return;
+    pending.removeAttribute("aria-busy");
+    if (pending.id === "welcome-example") pending.firstChild.textContent = originalLabel;
+    pending = null;
+  }
+
+  function remember(event) {
+    const target = event.target.closest("a, button, input");
+    if (!target || target === pending) return;
+    clear();
+    if (!target.matches("#welcome-example, #welcome-compare, #welcome-spending")) return;
+    pending = target;
+    pending.setAttribute("aria-busy", "true");
+    if (pending.id === "welcome-example") {
+      originalLabel = pending.firstChild.textContent;
+      pending.firstChild.textContent = "Loading example… ";
+    }
+  }
+
+  document.addEventListener("click", remember, true);
+  window.finishLensStartup = () => {
+    document.removeEventListener("click", remember, true);
+    delete window.finishLensStartup;
+    const choice = pending;
+    clear();
+    choice?.click();
+  };
+})();
+</script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
@@ -19867,7 +19902,11 @@ body:not(.story-mode) .masthead {border-bottom:1px solid var(--cc-line)}
     focusBuilderPath();
   });
   document.getElementById("welcome-spending").addEventListener("click", () => document.getElementById("start-review").click());
-  document.getElementById("welcome-example").addEventListener("click", () => openIllustrativeExample("cost-trap"));
+  const welcomeExample = document.getElementById("welcome-example");
+  welcomeExample.addEventListener("click", () => {
+    if (state.demoData) openIllustrativeExample("cost-trap");
+    else requestWelcomeExample();
+  });
 
   const pricePromptDialog = document.getElementById("price-prompt-dialog");
   const pricePromptForm = document.getElementById("price-prompt-form");
@@ -21511,6 +21550,7 @@ body:not(.story-mode) .masthead {border-bottom:1px solid var(--cc-line)}
   }
 };
   renderAll();
+  window.finishLensStartup?.();
 })();
 </script>
   </body>

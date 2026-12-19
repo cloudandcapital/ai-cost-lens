@@ -1,5 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "unset NPM_CONFIG_CACHE_DIR npm_config_cache_dir && npm ci --ignore-scripts",
+  "buildCommand": "unset NPM_CONFIG_CACHE_DIR npm_config_cache_dir && npm run build",
   "headers": [
     {
       "source": "/(.*)",

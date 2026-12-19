@@ -6229,7 +6229,11 @@
     focusBuilderPath();
   });
   document.getElementById("welcome-spending").addEventListener("click", () => document.getElementById("start-review").click());
-  document.getElementById("welcome-example").addEventListener("click", () => openIllustrativeExample("cost-trap"));
+  const welcomeExample = document.getElementById("welcome-example");
+  welcomeExample.addEventListener("click", () => {
+    if (state.demoData) openIllustrativeExample("cost-trap");
+    else requestWelcomeExample();
+  });
 
   const pricePromptDialog = document.getElementById("price-prompt-dialog");
   const pricePromptForm = document.getElementById("price-prompt-form");
@@ -7428,8 +7432,9 @@
       throw new Error("The example review could not be loaded.");
     }
     const data = await response.json();
+    validateResult(data);
     state.demoData = cloneData(data);
-    if (!state.hasStarted) {
+    if (!state.hasStarted && !waitingForExample) {
       state.data = data;
       renderAll();
     }
@@ -7443,7 +7448,49 @@
     state.growthDemoData = data;
   }
 
-  loadDemo().catch((error) => showToast(error.message));
+  // Reuse the startup fetch, but allow a fresh request after a network failure.
+  let demoLoad;
+  let waitingForExample = false;
+  function ensureDemo() {
+    demoLoad ??= loadDemo().catch((error) => {
+      demoLoad = null;
+      showToast(error.message);
+    });
+    return demoLoad;
+  }
+
+  async function requestWelcomeExample() {
+    if (waitingForExample) return;
+    waitingForExample = true;
+    const label = welcomeExample.firstChild;
+    const original = label.textContent;
+    welcomeExample.setAttribute("aria-busy", "true");
+    label.textContent = "Loading example… ";
+
+    // A different choice must not be replaced when this request finishes.
+    let cancelled = false;
+    function finish() {
+      document.removeEventListener("click", onChoice, true);
+      waitingForExample = false;
+      welcomeExample.removeAttribute("aria-busy");
+      label.textContent = original;
+    }
+    function onChoice(event) {
+      const target = event.target.closest("a, button, input");
+      if (target && target !== welcomeExample) {
+        cancelled = true;
+        finish();
+      }
+    }
+    document.addEventListener("click", onChoice, true);
+    await ensureDemo();
+    if (cancelled) return;
+    finish();
+    if (state.demoData && !state.hasStarted && !reviewDialog.open) openIllustrativeExample("cost-trap");
+  }
+
+  ensureDemo();
   loadGrowthDemo().catch((error) => showToast(error.message));
   /* AI_COST_LENS_DEMO_LOADER_END */
+  window.finishLensStartup?.();
 })();
