@@ -49,7 +49,9 @@ rate(earlySonnet,'Cached input','0.20');rate(laterSonnet,'Cached input','0.10');
 for(const [date,label] of [
  ['2026-11-28','GPT-6.2 Astra'],['2026-11-28','Gemini 3.5 Flash-Lite'],
  ['2026-12-01','GPT-5.6 Sol'],['2026-12-17','GPT-5.6 Sol'],['2026-11-30','Gemini 4 Carbon'],
- ['2026-12-10','GPT-6.3 Astra'],['2027-01-01','GPT-6.3 Astra']
+ ['2026-12-10','GPT-6.3 Astra'],['2027-01-12','GPT-6.3 Astra'],
+ ['2026-12-20','Claude Opus 5.6'],['2026-12-20','Claude Sonnet 5.6'],
+ ['2026-12-17','Gemini Helium'],['2027-01-12','Gemini 3.8 Flash']
 ]) {
  const html=card(render(date),label);
  assert(html.includes('disabled>Add</button>'),label+' date must not be addable');
@@ -59,6 +61,18 @@ assert(!render('2026-12-15').includes('Gemini 4 Argon</a>'));
 rate(card(render('2026-12-15'),'Gemini 4 Carbon'),'Input','4.00');
 rate(card(render('2026-12-18'),'GPT-5.6 Sol'),'Output','30.00');
 rate(card(render('2026-12-31'),'GPT-5.6 Sol'),'Input','5.00');
+for(const [date,label,input,read,output] of [
+ ['2026-12-21','Claude Opus 5.6','4.00','0.20','20.00'],
+ ['2026-12-21','Claude Sonnet 5.6','2.00','0.10','10.00'],
+ ['2026-12-18','Gemini Helium','1.50','0.075','7.50'],
+ ['2026-12-31','Gemini 3.8 Flash','0.75','0.075','3.75'],
+ ['2027-01-01','Gemini 3.8 Flash','1.50','0.15','7.50'],
+ ['2026-12-31','Gemini 3.8 Flash','0.75','0.075','3.75']
+]) {
+ const html=card(render(date),label);
+ assert(!html.includes('disabled>Add</button>'));
+ rate(html,'Input',input);rate(html,'Cached input',read);rate(html,'Output',output);
+}
 const launch=card(render('2026-12-11'),'GPT-6.3 Astra');
 rate(launch,'Input','8.00');rate(launch,'Cached input','0.40');rate(launch,'Output','40.00');
 assert(!launch.includes('disabled>Add</button>'));

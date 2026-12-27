@@ -966,18 +966,51 @@ await el('price-prompt-form').emit('submit');
 assert.match(el('price-prompt-error').textContent, /before 2026-12-11/);
 assert.equal(el('price-results').hidden, true);
 assert.equal(el('download-price-estimate').disabled, true);
-for (const date of ['2026-12-11', '2026-12-13', '2026-12-20', '2026-12-21', '2026-12-31']) {
+for (const date of ['2026-12-11', '2026-12-13', '2026-12-20', '2026-12-21', '2026-12-31', '2027-01-01', '2027-01-11']) {
   el('prompt-pricing-date').value = date;
   await el('prompt-pricing-date').emit('change');
   await el('price-prompt-form').emit('submit');
   assert.equal(el('price-results').hidden, false, el('price-prompt-error').textContent);
   const currentRow = el('price-result-rows').innerHTML.split('</tr>')[0];
   assert(currentRow.includes('GPT-6.3 Astra'));
-  assert(currentRow.includes('checked 2026-12-18 · rate effective 2026-12-11'));
+  assert(currentRow.includes('checked 2026-12-27 · rate effective 2026-12-11'));
   assert(currentRow.includes('<td data-label="Per month">$28.00</td>'), currentRow);
   assert.equal(el('download-price-estimate').disabled, false);
 }
-el('prompt-pricing-date').value = '2027-01-01';
+el('prompt-input-tokens').value = '100000';
+el('prompt-output-tokens').value = '10000';
+el('prompt-pricing-date').value = '2026-12-27';
+await el('prompt-pricing-date').emit('change');
+for (const [index, model] of ['anthropic/claude-opus-5.6', 'anthropic/claude-sonnet-5.6', 'google/gemini-helium'].entries()) {
+  const field = 'prompt-alt-' + (index + 1);
+  assert(el(field).innerHTML.includes('value="' + model + '"'));
+  el(field).value = model;
+  await el(field).emit('change');
+  el(field + '-mode').value = 'standard';
+}
+await el('price-prompt-form').emit('submit');
+assert.equal(el('price-results').hidden, false, el('price-prompt-error').textContent);
+const referenceRows = el('price-result-rows').innerHTML.split('</tr>');
+for (const [index, [label, price]] of [
+  ['GPT-6.3 Astra', '$1.20'], ['Claude Opus 5.6', '$0.6000'],
+  ['Claude Sonnet 5.6', '$0.3000'], ['Gemini Helium', '$0.2250'],
+].entries()) {
+  assert(referenceRows[index].includes(label));
+  assert(referenceRows[index].includes('<td data-label="Per call">' + price + '</td>'), referenceRows[index]);
+}
+el('prompt-current-model').value = 'google/gemini-3.8-flash';
+await el('prompt-current-model').emit('change');
+el('prompt-current-mode').value = 'standard';
+for (const [date, price] of [['2026-12-31', '$0.1125'], ['2027-01-01', '$0.2250'], ['2026-12-31', '$0.1125']]) {
+  el('prompt-pricing-date').value = date;
+  await el('prompt-pricing-date').emit('change');
+  assert.equal(el('download-price-estimate').disabled, true);
+  await el('price-prompt-form').emit('submit');
+  assert.equal(el('price-results').hidden, false, el('price-prompt-error').textContent);
+  const row = el('price-result-rows').innerHTML.split('</tr>')[0];
+  assert(row.includes('Gemini 3.8 Flash') && row.includes('<td data-label="Per call">' + price + '</td>'), row);
+}
+el('prompt-pricing-date').value = '2027-01-12';
 await el('prompt-pricing-date').emit('change');
 await el('price-prompt-form').emit('submit');
 assert.equal(el('price-results').hidden, true);

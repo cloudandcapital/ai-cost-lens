@@ -1,8 +1,8 @@
 (function attachScenarioEngine(root, factory) {
-  const api = factory();
+  const api = factory(typeof module === "object" && module.exports ? require("./pricing-engine.js") : root.AICostLensPricing);
   if (typeof module === "object" && module.exports) module.exports = api;
   root.AICostLensScenarios = api;
-})(typeof globalThis !== "undefined" ? globalThis : this, function buildScenarioEngine() {
+})(typeof globalThis !== "undefined" ? globalThis : this, function buildScenarioEngine(pricing) {
   "use strict";
 
   const round = (value, digits = 8) => Number(Number(value).toFixed(digits));
@@ -41,11 +41,6 @@
     const modeledOutput = output * requestFactor * (1 - outputReduction);
     const cachedInput = modeledInput * cacheShare;
     const uncachedInput = modeledInput - cachedInput;
-    const baseRates = input.batch ? model.batch : model.standard;
-    for (const [name, rate] of Object.entries(baseRates || {})) number(rate, `${model.label} ${name} rate`);
-    if (!baseRates || !["input", "cached_input", "output"].every((name) => Object.hasOwn(baseRates, name))) {
-      throw new Error(`${model.label} does not have a complete ${input.batch ? "batch" : "standard"} rate card.`);
-    }
     const modeledRequests = requests - retryCallsRemoved;
     const averageInput = modeledRequests ? modeledInput / modeledRequests : 0;
     const averageOutput = modeledRequests ? modeledOutput / modeledRequests : 0;
@@ -58,14 +53,12 @@
     if (model.max_output_tokens && averageOutput > model.max_output_tokens) {
       throw new Error(`${model.label} cannot fit the average modeled output in its published output limit.`);
     }
-    const longContext = model.long_context && averageInput > model.long_context.input_threshold_tokens;
-    const rates = longContext
-      ? {
-          input: baseRates.input * model.long_context.input_multiplier,
-          cached_input: baseRates.cached_input * model.long_context.cached_input_multiplier,
-          output: baseRates.output * model.long_context.output_multiplier,
-        }
-      : { ...baseRates };
+    const profile = pricing.reviewRateProfile(catalog, model, review, input.route, averageInput, input.batch);
+    const { rates } = profile;
+    if (!["input", "cached_input", "output"].every((name) => Object.hasOwn(rates, name))) {
+      throw new Error(`${model.label} does not have a complete ${profile.processing_mode} rate card.`);
+    }
+    for (const [name, rate] of Object.entries(rates)) number(rate, `${model.label} ${name} rate`);
     const estimatedCost = (uncachedInput * rates.input + cachedInput * rates.cached_input + modeledOutput * rates.output) / 1_000_000;
     const currentCost = number(scenario.costs?.model_cost, "Current provider cost");
     const difference = estimatedCost - currentCost;
@@ -85,9 +78,9 @@
       proposed_model: { id: model.id, provider: model.provider, label: model.label },
       pricing: {
         catalog_version: catalog.catalog_version,
-        effective_at: catalog.effective_at,
-        tier: input.batch ? "batch" : "standard",
-        adjustment: longContext ? "long_context" : "standard_context",
+        effective_at: profile.rate_effective_at || catalog.effective_at,
+        tier: profile.processing_mode,
+        adjustment: profile.pricing_adjustment,
         rates_per_1m_tokens: { ...rates },
         source_url: model.source_url,
         verified_at: model.verified_at,

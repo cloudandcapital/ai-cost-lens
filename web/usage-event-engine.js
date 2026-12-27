@@ -1,8 +1,8 @@
 (function attachUsageEventEngine(root, factory) {
-  const api = factory();
+  const api = factory(typeof module === "object" && module.exports ? require("./pricing-engine.js") : root.AICostLensPricing);
   if (typeof module === "object" && module.exports) module.exports = api;
   root.AICostLensUsageEvents = api;
-})(typeof globalThis !== "undefined" ? globalThis : this, function buildUsageEventEngine() {
+})(typeof globalThis !== "undefined" ? globalThis : this, function buildUsageEventEngine(pricing) {
   "use strict";
 
   const SCHEMA = "ai-cost-lens-usage-event/1.1";
@@ -194,12 +194,10 @@
     return matches.length === 1 ? matches[0] : null;
   }
 
-  function calculatedTokenCost(event, catalog, pricingDateOverride = null) {
-    let model = findModel(catalog, event.provider, event.model);
-    if (!model || event.input_tokens === null || event.output_tokens === null) return null;
-    if (event.currency !== catalog.currency || event.processing_mode === null || event.cached_input_tokens === null || event.tool_charges === null || !event.timestamp) return null;
-    const eventDate = pricingDateOverride || event.timestamp.slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) return null;
+  // Use the same date and mode rules for imported costs, period comparisons and token-shape estimates.
+  function eventRateProfile(event, catalog, model, eventDate) {
+    if (!model || event.currency !== catalog.currency || !event.processing_mode) return null;
+    if (!eventDate && (model.scheduled_rate_change || model.routed_to_model_id || model.rate_change)) return null;
     let routedModelId = null;
     if (model.routed_to_model_id) {
       if (eventDate > model.last_verified_unrouted_at && eventDate < model.routing_confirmed_at) return null;
@@ -210,39 +208,35 @@
         routedModelId = target.id;
       }
     }
-    if (eventDate < (model.effective_at || catalog.effective_at) || eventDate > catalog.review_by) return null;
-    const pricedMode = event.processing_mode === "priority" && model.provider === "OpenAI" && model.fast ? "fast" : event.processing_mode;
-    if (model.unsupported_combinations?.includes(`${pricedMode}+${event.inference_geography || "global"}`)) return null;
-    if ((model.promotional_rate_guaranteed_through && eventDate > model.promotional_rate_guaranteed_through) ||
-      (model.scheduled_rate_change && eventDate >= model.scheduled_rate_change.effective_at)) return null;
-    if (model.rate_change && eventDate > model.rate_change.prior_through &&
-      eventDate < model.rate_change.effective_at) return null;
-    const currentRates = model[pricedMode];
-    const base = currentRates && model.rate_change && eventDate <= model.rate_change.prior_through
-      ? { ...currentRates, ...(model.rate_change.prior_rates[pricedMode] || {}) }
-      : currentRates;
-    if (!base) return null;
-    const hasSeparateWriteRate = ["cache_write", "cache_write_5m", "cache_write_1h"].some((field) => base[field] !== null && base[field] !== undefined);
+    const mode = event.processing_mode === "priority" && model.provider === "OpenAI" && model.fast ? "fast" : event.processing_mode;
+    try {
+      const profile = pricing.resolveRateProfile(model, {
+        pricing_date: eventDate || catalog.catalog_version,
+        processing_mode: mode,
+        input_tokens: event.input_tokens,
+        geography: event.inference_geography || "global",
+      }, {}, catalog);
+      return { model, routedModelId, rates: profile.rates };
+    } catch {
+      // A missing or unsupported catalog rate must leave supplied costs usable.
+      return null;
+    }
+  }
+
+  function calculatedTokenCost(event, catalog, pricingDateOverride = null) {
+    if (!event.timestamp || event.input_tokens === null || event.output_tokens === null ||
+        event.cached_input_tokens === null || event.tool_charges === null) return null;
+    const eventDate = pricingDateOverride || event.timestamp.slice(0, 10);
+    const profile = eventRateProfile(event, catalog, findModel(catalog, event.provider, event.model), eventDate);
+    if (!profile) return null;
+    const { model, routedModelId, rates } = profile;
+    const hasSeparateWriteRate = ["cache_write", "cache_write_5m", "cache_write_1h"].some((field) => rates[field] != null);
     if (hasSeparateWriteRate && event.cache_write_tokens === null) return null;
-    if (base.cache_storage_per_1m_token_hour !== null && base.cache_storage_per_1m_token_hour !== undefined && event.cached_input_tokens > 0 && event.cache_storage_token_hours === null) return null;
+    if (rates.cache_storage_per_1m_token_hour != null && event.cached_input_tokens > 0 && event.cache_storage_token_hours === null) return null;
     if (event.cached_input_tokens + (event.cache_write_tokens || 0) > event.input_tokens) return null;
     if (model.context_window_tokens && event.input_tokens + event.output_tokens > model.context_window_tokens) return null;
     if (model.input_token_limit && event.input_tokens > model.input_token_limit) return null;
     if (model.max_output_tokens && event.output_tokens > model.max_output_tokens) return null;
-    const inputThreshold = model.long_context?.input_threshold_tokens;
-    const longContext = inputThreshold && event.input_tokens > inputThreshold;
-    const geography = event.inference_geography || "global";
-    const geographyMultiplier = model.geography_multipliers?.[geography];
-    if (geographyMultiplier === null || geographyMultiplier === undefined) return null;
-    const multiplier = (field) => {
-      if (!longContext) return geographyMultiplier;
-      if (field === "input") return model.long_context.input_multiplier * geographyMultiplier;
-      if (field === "cached_input") return model.long_context.cached_input_multiplier * geographyMultiplier;
-      if (field.startsWith("cache_write")) return (model.long_context.cache_write_multiplier || model.long_context.input_multiplier) * geographyMultiplier;
-      if (field === "output") return model.long_context.output_multiplier * geographyMultiplier;
-      return geographyMultiplier;
-    };
-    const rates = Object.fromEntries(Object.entries(base).map(([field, value]) => [field, value * multiplier(field)]));
     const cached = event.cached_input_tokens;
     const cacheWrite = event.cache_write_tokens || 0;
     if (cacheWrite && model.cache_write_duration_seconds &&
@@ -263,12 +257,14 @@
       + cacheWrite * (cacheWriteRate || 0)
       + event.output_tokens * rates.output
     ) / 1_000_000 + storageCost;
-    const appliedRateChange = model.rate_change && !model.rate_change.unconfirmed_transition && eventDate >= model.rate_change.effective_at
+    const change = model.scheduled_rate_change && eventDate >= model.scheduled_rate_change.effective_at
+      ? model.scheduled_rate_change : model.rate_change;
+    const appliedRateChange = change && !change.unconfirmed_transition && eventDate >= change.effective_at
       ? {
           provider: model.provider,
           model: model.label || model.model || model.id,
-          effective_at: model.rate_change.effective_at,
-          source_url: model.rate_change.source_url,
+          effective_at: change.effective_at,
+          source_url: change.source_url,
         }
       : null;
     return {
@@ -488,32 +484,20 @@
   }
 
   function rateForEvent(event, catalog, kind) {
-    if (!catalog || event.currency !== catalog.currency || event.batch === null) return null;
     const model = findModel(catalog, event.provider, event.model);
-    if (!model) return null;
-    const base = event.batch ? model.batch : model.standard;
-    if (!base) return null;
-    const longContext = model.long_context && event.input_tokens > model.long_context.input_threshold_tokens;
-    if (!longContext) return base[kind];
-    const multiplier = kind === "output" ? model.long_context.output_multiplier : kind === "cached_input" ? model.long_context.cached_input_multiplier : model.long_context.input_multiplier;
-    return base[kind] * multiplier;
+    return eventRateProfile(event, catalog, model, event.timestamp?.slice(0, 10))?.rates[kind] ?? null;
   }
 
-  function priceShapeWithModel(event, model) {
+  function priceShapeWithModel(event, model, catalog) {
     if (event.batch === null || event.cached_input_tokens === null || event.cache_write_tokens > 0) return null;
     if (!model || event.input_tokens === null || event.output_tokens === null) return null;
     const total = event.input_tokens + event.output_tokens;
     if (model.context_window_tokens && total > model.context_window_tokens) return null;
     if (model.input_token_limit && event.input_tokens > model.input_token_limit) return null;
     if (model.max_output_tokens && event.output_tokens > model.max_output_tokens) return null;
-    const base = event.batch ? model.batch : model.standard;
-    if (!base) return null;
-    const longContext = model.long_context && event.input_tokens > model.long_context.input_threshold_tokens;
-    const rates = longContext ? {
-      input: base.input * model.long_context.input_multiplier,
-      cached_input: base.cached_input * model.long_context.cached_input_multiplier,
-      output: base.output * model.long_context.output_multiplier,
-    } : base;
+    const profile = eventRateProfile(event, catalog, model, event.timestamp?.slice(0, 10));
+    if (!profile) return null;
+    const { rates } = profile;
     const cached = event.cached_input_tokens || 0;
     if (cached > event.input_tokens) return null;
     return round(((event.input_tokens - cached) * rates.input + cached * rates.cached_input + event.output_tokens * rates.output) / 1_000_000);
@@ -758,11 +742,11 @@
       members.forEach((event) => {
         if (!catalog || event.currency !== catalog.currency) return;
         const currentModel = findModel(catalog, event.provider, event.model);
-        const current = priceShapeWithModel(event, currentModel);
+        const current = priceShapeWithModel(event, currentModel, catalog);
         if (current === null || current <= 0) return;
         const candidates = models
           .filter((model) => model.id !== currentModel.id)
-          .map((model) => ({ model, cost: priceShapeWithModel(event, model) }))
+          .map((model) => ({ model, cost: priceShapeWithModel(event, model, catalog) }))
           .filter((item) => item.cost !== null)
           .sort((left, right) => left.cost - right.cost);
         const cheapest = candidates[0];
