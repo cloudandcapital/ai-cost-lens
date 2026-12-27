@@ -107,7 +107,7 @@ console.log(JSON.stringify({catalog, comparison, record}));
     payload = json.loads(result.stdout)
     catalog = payload["catalog"]
     assert catalog["schema_version"] == "ai-cost-lens-pricing-catalog/0.5"
-    assert catalog["catalog_version"] == "2026-12-18"
+    assert catalog["catalog_version"] == "2026-12-27"
     assert {model["provider"] for model in catalog["models"]} == {
         "OpenAI",
         "Anthropic",
@@ -224,9 +224,12 @@ console.log(JSON.stringify(Object.fromEntries(catalog.models.map((model) => [mod
         "anthropic/claude-fable-5.1": ((10, 0.25, 50), (5, 0.125, 25)),
         "anthropic/claude-opus-5": ((5, 0.5, 25), (2.5, 0.25, 12.5)),
         "anthropic/claude-opus-5.5": ((4, 0.2, 20), (2, 0.1, 10)),
+        "anthropic/claude-opus-5.6": ((4, 0.2, 20), (2, 0.1, 10)),
+        "anthropic/claude-sonnet-5.6": ((2, 0.1, 10), (1, 0.05, 5)),
         "anthropic/claude-sonnet-5": ((2, 0.2, 10), (1, 0.1, 5)),
         "anthropic/claude-sonnet-4.6": ((3, 0.3, 15), (1.5, 0.15, 7.5)),
         "anthropic/claude-haiku-4.5": ((1, 0.1, 5), (0.5, 0.05, 2.5)),
+        "google/gemini-helium": ((1.5, 0.075, 7.5), (0.75, 0.0375, 3.75)),
         "google/gemini-3.8-flash": ((0.75, 0.075, 3.75), (0.375, 0.0375, 1.875)),
         "google/gemini-3.7-flash": ((0.75, 0.075, 3.75), (0.375, 0.0375, 1.875)),
         "google/gemini-3.5-flash": ((1.5, 0.15, 9), (0.75, 0.075, 4.5)),
@@ -388,6 +391,7 @@ const manual = engine.estimateInputTokens("ignored", "42");
 const exact = engine.estimateInputTokens("private prompt", "", "OpenAI", (text) => text === "private prompt" ? 7 : 0);
 const otherProvider = engine.estimateInputTokens("123456789", "", "Anthropic", () => 999);
 const priced = engine.priceModel(model, {
+  pricing_date: "2026-12-27",
   input_tokens: 1000, output_tokens: 500, calls_per_month: 1000,
   retry_rate: 0, cached_input_share: 0, usable_rate: null, batch: true,
 });
@@ -631,7 +635,7 @@ const catalog = require(process.argv[1]);
 const engine = require(process.argv[2]);
 const older = require(process.argv[3]);
 const selected = engine.selectCatalog([catalog, older], "2026-09-22");
-const current = engine.selectCatalog([catalog, older], "2026-12-18");
+const current = engine.selectCatalog([catalog, older], "2026-12-27");
 const model = catalog.models.find((item) => item.id === "openai/gpt-5.6-sol");
 const longContext = engine.priceModel(model, {
   pricing_date: "2026-11-30",
@@ -662,7 +666,7 @@ try {
   });
 } catch (_error) { missingRejected = true; }
 try { engine.selectCatalog([catalog], "2026-02-31"); } catch (_error) { invalidDateRejected = true; }
-try { engine.requireCatalogDateCoverage(catalog, "2027-01-01"); } catch (_error) { expiredCatalogRejected = true; }
+try { engine.requireCatalogDateCoverage(catalog, "2027-01-12"); } catch (_error) { expiredCatalogRejected = true; }
 console.log(JSON.stringify({selected: selected.catalog_version, current: current.catalog_version, longContext, contextRejected, outputRejected, missingRejected, invalidDateRejected, expiredCatalogRejected}));
 """
     result = subprocess.run(
@@ -681,7 +685,7 @@ console.log(JSON.stringify({selected: selected.catalog_version, current: current
     assert result.returncode == 0, result.stderr
     payload = json.loads(result.stdout)
     assert payload["selected"] == "2026-09-22"
-    assert payload["current"] == "2026-12-18"
+    assert payload["current"] == "2026-12-27"
     assert payload["longContext"]["pricing_adjustment"] == "long_context"
     assert payload["longContext"]["rates_per_1m_tokens"] == {
         "input": 8,

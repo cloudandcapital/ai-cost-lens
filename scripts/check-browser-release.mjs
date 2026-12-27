@@ -769,8 +769,15 @@ async function priceAndUsageFlow(engineName, engine, origin) {
   const currentModel = page.locator("#prompt-current-model");
   const initialModel = await currentModel.inputValue();
   for (const id of ["prompt-current-model", "prompt-alt-1", "prompt-alt-2", "prompt-alt-3"]) {
-    const option = page.locator(`#${id} option[value="openai/gpt-6.3-astra"]`);
-    assert(await option.count() === 1 && await option.textContent() === "GPT-6.3 Astra", `${engineName}: missing Astra in ${id}.`);
+    for (const [value, label] of [
+      ["openai/gpt-6.3-astra", "GPT-6.3 Astra"],
+      ["anthropic/claude-opus-5.6", "Claude Opus 5.6"],
+      ["anthropic/claude-sonnet-5.6", "Claude Sonnet 5.6"],
+      ["google/gemini-helium", "Gemini Helium"],
+    ]) {
+      const option = page.locator(`#${id} option[value="${value}"]`);
+      assert(await option.count() === 1 && await option.textContent() === label, `${engineName}: expected one ${label} in ${id}.`);
+    }
   }
   await page.locator("#prompt-pricing-date").fill("2026-12-18");
   assert(await page.locator('#prompt-current-model option[value="google/gemini-4-argon"]').evaluate((option) => option.disabled && option.hidden),
@@ -816,7 +823,7 @@ async function priceAndUsageFlow(engineName, engine, origin) {
       assert(row.toUpperCase().includes(expected), `${engineName}: ${name} missing ${expected.replaceAll("\n", " ")}.`);
     }
     const provenance = await card.locator(".model-catalog-card-head span").textContent();
-    const expectedCheck = name === "Gemini 4 Argon" ? "2026-11-29" : "2026-12-18";
+    const expectedCheck = name === "Gemini 4 Argon" ? "2026-11-29" : "2026-12-27";
     assert(provenance.includes(`checked ${expectedCheck}`), `${engineName}: ${name} is missing its checked date: ${provenance}`);
   }
   for (const oldName of ["Gemini 3.5 Flash", "Gemini 3.7 Flash"]) {
@@ -889,6 +896,24 @@ async function priceAndUsageFlow(engineName, engine, origin) {
     `${engineName}: Argon estimate did not use the official introductory rates.`);
   assert(argonResult.estimated_annual_cost_usd === null && argonEstimate.evidence_gate.savings_claim_allowed === false,
     `${engineName}: Argon estimate crossed the rate boundary or allowed a savings claim.`);
+  await page.locator("#prompt-pricing-date").fill("2026-12-27");
+  await page.locator("#prompt-input-tokens").fill("100000");
+  await page.locator("#prompt-output-tokens").fill("10000");
+  await page.locator("#prompt-cache-share").fill("0");
+  await currentModel.selectOption("openai/gpt-6.3-astra");
+  await page.locator("#prompt-alt-1").selectOption("anthropic/claude-opus-5.6");
+  await page.locator("#prompt-alt-2").selectOption("anthropic/claude-sonnet-5.6");
+  await page.locator("#prompt-alt-3").selectOption("google/gemini-helium");
+  await page.locator("#calculate-prompt-price").click();
+  const perCall = page.locator('#price-result-rows td[data-label="Per call"]');
+  assert((await perCall.allTextContents()).join(",") === "$1.20,$0.6000,$0.3000,$0.2250",
+    `${engineName}: unexpected per-call prices for Astra, Opus, Sonnet or Helium.`);
+  await currentModel.selectOption("google/gemini-3.8-flash");
+  for (const [date, expected] of [["2026-12-31", "$0.1125"], ["2027-01-01", "$0.2250"], ["2026-12-31", "$0.1125"]]) {
+    await page.locator("#prompt-pricing-date").fill(date);
+    await page.locator("#calculate-prompt-price").click();
+    assert(await perCall.first().textContent() === expected, `${engineName}: incorrect Flash price on ${date}.`);
+  }
   await page.locator("#close-price-prompt").click();
   await page.locator("#start-review").click();
   await page.locator('[data-builder-mode="simple"]').click();
@@ -910,6 +935,21 @@ async function priceAndUsageFlow(engineName, engine, origin) {
   const usage = await saveJsonDownload(page, "#download-usage-review", `${engineName}-usage-review.json`);
   assert(usage.event_count === 7, `${engineName}: usage import did not retain all seven rows.`);
   assert(usage.evidence_gate.savings_claim_allowed === false, `${engineName}: usage review allowed a savings claim.`);
+  const flashCsv = [
+    "timestamp,provider,model,input_tokens,output_tokens,cached_input_tokens,processing_mode,tool_charges,currency,provider_reported_cost",
+    "2026-12-31T23:59:59Z,Google,gemini-3.8-flash,100000,10000,0,standard,0,USD,",
+    "2027-01-01T00:00:00Z,Google,gemini-3.8-flash,100000,10000,0,standard,0,USD,",
+    "2027-01-01T00:01:00Z,Google,gemini-3.7-flash,100000,10000,0,standard,0,USD,",
+    "2027-01-01T00:02:00Z,Google,gemini-3.6-flash,100000,10000,0,standard,0,USD,0",
+    "2027-01-12T00:00:00Z,Google,gemini-3.8-flash,100000,10000,0,standard,0,USD,",
+  ].join("\n");
+  await page.locator("#request-log-file").setInputFiles({ name: "flash.csv", mimeType: "text/csv", buffer: Buffer.from(flashCsv) });
+  await page.locator("#analyze-request-log").click();
+  await page.locator("#request-analysis-results").waitFor({ state: "visible" });
+  const flash = await saveJsonDownload(page, "#download-usage-review", `${engineName}-flash.json`);
+  assert(JSON.stringify(flash.events.map((event) => event.selected_cost)) === "[0.1125,0.225,0.225,0,null]",
+    `${engineName}: Flash CSV import lost the date boundary, supplied zero or expired rate.`);
+  assert(flash.events[2].routed_model_id === "google/gemini-3.8-flash", `${engineName}: missing Flash routing provenance.`);
   const gatewayRows = [
     { request_id: "gateway-1", startTime: "2026-10-09T12:00:00Z", model: "gpt-6-sol", model_group: "route-a",
       custom_llm_provider: "openai", team_id: "team-a", prompt_tokens: 100, completion_tokens: 20,

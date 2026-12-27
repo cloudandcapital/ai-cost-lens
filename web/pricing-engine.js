@@ -74,6 +74,27 @@
     return profile;
   }
 
+  function validateScheduledChange(model, catalog) {
+    const change = model.scheduled_rate_change;
+    isoDate(change.effective_at, `${model.id} scheduled rate date`);
+    if (change.status === "published_not_active") {
+      number(change.multiplier, `${model.id} scheduled rate multiplier`);
+      if (change.multiplier <= 0) throw new Error(`${model.id} scheduled rate multiplier must be positive.`);
+    } else if (change.status === "verified_for_estimates") {
+      isoDate(change.verified_at, `${model.id} scheduled rate verification date`);
+      if (change.source_url !== model.source_url || change.verified_at > model.verified_at ||
+        (catalog && (change.effective_at <= catalog.catalog_version || change.effective_at > catalog.review_by))) {
+        throw new Error(`${model.id} needs verified scheduled rates within the review window.`);
+      }
+      for (const mode of availableProcessingModes(model)) {
+        const rates = validateRateProfile(change.rates?.[mode], `${model.id} scheduled ${mode}`);
+        if (RATE_FIELDS.some((field) => (model[mode][field] != null) !== (rates[field] != null))) {
+          throw new Error(`${model.id} scheduled ${mode} must cover the same token and storage fields.`);
+        }
+      }
+    } else throw new Error(`${model.id} scheduled rate status is unsupported.`);
+  }
+
   function validateCatalog(catalog) {
     if (!catalog || catalog.schema_version !== "ai-cost-lens-pricing-catalog/0.5") throw new Error("The pricing catalog is missing or incompatible.");
     isoDate(catalog.catalog_version, "Catalog version");
@@ -193,12 +214,7 @@
           }
         }
       }
-      if (model.scheduled_rate_change) {
-        isoDate(model.scheduled_rate_change.effective_at, `${model.id} scheduled rate date`);
-        number(model.scheduled_rate_change.multiplier, `${model.id} scheduled rate multiplier`);
-        if (model.scheduled_rate_change.multiplier <= 0) throw new Error(`${model.id} scheduled rate multiplier must be positive.`);
-        if (model.scheduled_rate_change.status !== "published_not_active") throw new Error(`${model.id} scheduled rate status is unsupported.`);
-      }
+      if (model.scheduled_rate_change) validateScheduledChange(model, catalog);
     });
     catalog.models.forEach((model) => {
       if (!model.routed_to_model_id) return;
@@ -331,9 +347,15 @@
     return PROCESSING_MODES.filter((mode) => model?.[mode]);
   }
 
-  function resolveRateProfile(model, scenario, routeOptions = {}) {
-    if (model.rate_change?.verified_at && !scenario.pricing_date) {
+  function resolveRateProfile(model, scenario, routeOptions = {}, catalog = null) {
+    if (catalog) checkDateWindow(catalog, scenario.pricing_date);
+    const schedule = model.scheduled_rate_change;
+    if ((model.rate_change?.verified_at || schedule?.status === "verified_for_estimates") && !scenario.pricing_date) {
       throw new Error(`${model.label} needs a pricing date to select its verified rate history.`);
+    }
+    if (schedule) {
+      if (!catalog && scenario.pricing_date) isoDate(scenario.pricing_date, "Pricing date");
+      validateScheduledChange(model, catalog);
     }
     if (model.rate_change && scenario.pricing_date > model.rate_change.prior_through &&
       scenario.pricing_date < model.rate_change.effective_at) {
@@ -345,16 +367,24 @@
     if (scenario.pricing_date && model.effective_at && scenario.pricing_date < model.effective_at) {
       throw new Error(`${model.label} has no verified list price before ${model.effective_at}.`);
     }
-    if (scenario.pricing_date && ((model.promotional_rate_guaranteed_through && scenario.pricing_date > model.promotional_rate_guaranteed_through) ||
-      (model.scheduled_rate_change && scenario.pricing_date >= model.scheduled_rate_change.effective_at))) {
+    const scheduled = schedule && scenario.pricing_date && scenario.pricing_date >= schedule.effective_at;
+    if ((model.promotional_rate_guaranteed_through && scenario.pricing_date > model.promotional_rate_guaranteed_through) ||
+      (scheduled && schedule.status !== "verified_for_estimates")) {
       throw new Error(`${model.label} needs a freshly verified rate for ${scenario.pricing_date}.`);
     }
     const processingMode = String(routeOptions.processing_mode || scenario.processing_mode || (scenario.batch ? "batch" : "standard")).trim().toLowerCase();
     if (!PROCESSING_MODES.includes(processingMode)) throw new Error(`Processing mode must be one of: ${PROCESSING_MODES.join(", ")}.`);
     const priorRate = Boolean(model.rate_change && scenario.pricing_date && scenario.pricing_date <= model.rate_change.prior_through);
-    const baseRates = model[processingMode] && (priorRate
-      ? { ...model[processingMode], ...(model.rate_change.prior_rates[processingMode] || {}) }
-      : model[processingMode]);
+    let baseRates = model[processingMode];
+    let rateEffectiveAt = model.effective_at;
+    if (scheduled) {
+      baseRates = baseRates && schedule.rates?.[processingMode];
+      rateEffectiveAt = schedule.effective_at;
+    } else if (priorRate && baseRates) {
+      baseRates = { ...baseRates, ...model.rate_change.prior_rates[processingMode] };
+    } else if (model.rate_change) {
+      rateEffectiveAt = model.rate_change.effective_at;
+    }
     if (!baseRates) {
       const available = availableProcessingModes(model).map((mode) => mode.replaceAll("_", " ")).join(", ");
       throw new Error(`${model.label} has no published ${processingMode} rate in this catalog. Available modes: ${available}.`);
@@ -385,10 +415,17 @@
       geography,
       geography_multiplier: geographyMultiplier,
       pricing_adjustment: longContext ? "long_context" : "standard_context",
-      rate_effective_at: priorRate ? model.effective_at : model.rate_change?.effective_at || model.effective_at,
+      rate_effective_at: rateEffectiveAt,
       rate_boundary: priorRate ? model.rate_change.prior_through : null,
       rates: contextRates,
     };
+  }
+
+  // Example evidence can predate the catalog. A saved estimate has its own explicit pricing date.
+  function reviewRateProfile(catalog, model, review, route, inputTokens, batch = false) {
+    const observed = review.mode === "illustrative" ? null : review[route].evidence?.observed_at;
+    const date = review.pricing_estimate?.estimate_basis?.pricing_date || observed || catalog.catalog_version;
+    return resolveRateProfile(model, { pricing_date: date, input_tokens: inputTokens, batch }, {}, catalog);
   }
 
   function cacheWriteRate(rates, duration) {
@@ -440,7 +477,7 @@
     const perCall = scenario.calls_per_month ? monthly / scenario.calls_per_month : 0;
     const expectedUsable = scenario.usable_rate === null ? null : scenario.calls_per_month * scenario.usable_rate;
     const rateBoundary = profile.rate_boundary || model.promotional_rate_guaranteed_through ||
-      (model.scheduled_rate_change?.effective_at
+      (model.scheduled_rate_change?.effective_at && (!scenario.pricing_date || scenario.pricing_date < model.scheduled_rate_change.effective_at)
         ? new Date(Date.parse(`${model.scheduled_rate_change.effective_at}T00:00:00Z`) - 86400000).toISOString().slice(0, 10)
         : null);
     const annualStart = scenario.pricing_date || model.effective_at;
@@ -599,6 +636,7 @@
     normalizeScenario,
     availableProcessingModes,
     resolveRateProfile,
+    reviewRateProfile,
     priceModel,
     compareModels,
     buildEstimateRecord,

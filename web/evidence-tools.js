@@ -1,8 +1,8 @@
 (function attachEvidenceTools(root, factory) {
-  const api = factory();
+  const api = factory(typeof module === "object" && module.exports ? require("./pricing-engine.js") : root.AICostLensPricing);
   if (typeof module === "object" && module.exports) module.exports = api;
   root.AICostLensEvidenceTools = api;
-})(typeof globalThis !== "undefined" ? globalThis : this, function buildEvidenceTools() {
+})(typeof globalThis !== "undefined" ? globalThis : this, function buildEvidenceTools(pricing) {
   "use strict";
   const xml = (value) => String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[char]);
 
@@ -77,18 +77,22 @@
     }
     if (writes !== 0) return { available: false, reason: "Cache writes need their own price treatment; this check needs zero recorded cache writes." };
     if (!Number.isFinite(scenario.costs.model_cost) || scenario.costs.model_cost < 0) return { available: false, reason: "No comparable model-cost total was supplied." };
-    if (review.mode !== "illustrative" && scenario.evidence?.observed_at < catalog.effective_at) {
-      return { available: false, reason: "The catalog rate began after the supplied cost period. Use a historical rate for that period." };
-    }
     if (model.long_context && input / requests > model.long_context.input_threshold_tokens) {
       return { available: false, reason: "Average input exceeds the long-context threshold. Supply per-request tiers before repricing." };
     }
-    const estimate = ((input - cached) * model.standard.input + cached * model.standard.cached_input + output * model.standard.output) / 1_000_000;
+    let profile;
+    try {
+      profile = pricing.reviewRateProfile(catalog, model, review, route, input / requests);
+    } catch (error) {
+      return { available: false, reason: error.message };
+    }
+    const { rates } = profile;
+    const estimate = ((input - cached) * rates.input + cached * rates.cached_input + output * rates.output) / 1_000_000;
     const supplied = scenario.costs.model_cost;
     const gap = supplied - estimate;
     const gapPercent = estimate > 0 ? gap / estimate * 100 : supplied > 0 ? null : 0;
     return {
-      available: true, label: model.label, catalog_date: catalog.effective_at,
+      available: true, label: model.label, catalog_date: profile.rate_effective_at || catalog.effective_at,
       estimated_cost: estimate, supplied_cost: supplied, gap, gap_percent: gapPercent,
       flag: gapPercent === null || Math.abs(gapPercent) > 10 ? "INVESTIGATE GAP" : "WITHIN 10% OF LIST RATE",
       basis: review.mode === "illustrative" ? "INVENTED EXAMPLE" : scenario.evidence?.cost_basis === "observed" ? "USER-REPORTED PROVIDER COST" : "CALCULATED OR ALLOCATED COST",
